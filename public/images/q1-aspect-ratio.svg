@@ -8,10 +8,10 @@
   <rect x="292" y="92" width="118" height="210" fill="#FAF9F5" stroke="#141414" stroke-width="1.5"/>
   <text x="351" y="203" text-anchor="middle" fill="#141414" font-family="monospace" font-size="18" font-weight="600">9:16</text>
   <text x="351" y="330" text-anchor="middle" fill="#66625B" font-family="monospace" font-size="13">VERTICAL</text>
-  <!-- 1:1 -->
-  <rect x="448" y="132" width="134" height="134" fill="#FAF9F5" stroke="#141414" stroke-width="1.5"/>
-  <text x="515" y="205" text-anchor="middle" fill="#141414" font-family="monospace" font-size="18" font-weight="600">1:1</text>
-  <text x="515" y="294" text-anchor="middle" fill="#66625B" font-family="monospace" font-size="13">CUADRADO</text>
+  <!-- 4:3 -->
+  <rect x="444" y="144" width="144" height="108" fill="#FAF9F5" stroke="#141414" stroke-width="1.5"/>
+  <text x="516" y="204" text-anchor="middle" fill="#141414" font-family="monospace" font-size="18" font-weight="600">4:3</text>
+  <text x="516" y="294" text-anchor="middle" fill="#66625B" font-family="monospace" font-size="13">CLÁSICO</text>
   <!-- 21:9 -->
   <rect x="612" y="168" width="148" height="64" fill="#FAF9F5" stroke="#141414" stroke-width="1.5"/>
   <text x="686" y="206" text-anchor="middle" fill="#141414" font-family="monospace" font-size="17" font-weight="600">21:9</text>

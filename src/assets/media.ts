@@ -48,7 +48,7 @@ export const MEDIA: MediaConfig = {
   questions: {
     q1: {
       src: `${base}images/q1-aspect-ratio.svg`,
-      alt: 'Comparativa visual de relaciones de aspecto 16:9, 9:16, 1:1 y 21:9',
+      alt: 'Comparativa visual de relaciones de aspecto 16:9, 9:16, 4:3 y 21:9',
       credit: 'DIAGRAMA · FORMATOS DE ENCUADRE',
     },
     q2: {
