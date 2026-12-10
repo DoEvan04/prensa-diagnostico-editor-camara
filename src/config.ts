@@ -13,7 +13,8 @@ export const ADMIN_PIN = '2026';
  * Ver instrucciones completas en src/services/storage.ts y README.md.
  */
 export const GOOGLE_APPS_SCRIPT_URL: string =
-  import.meta.env.VITE_GOOGLE_APPS_SCRIPT_URL?.trim() || '';
+  import.meta.env.VITE_GOOGLE_APPS_SCRIPT_URL?.trim() ||
+  'https://script.google.com/macros/s/AKfycbwI6BBPO_wqGeKYxStMk_bK3YKpMcoDAv2wV2TZUdnaZzO07W7cCF98NK3rquc3A9yLpw/exec';
 
 /** Tiempo máximo de espera del envío remoto antes de continuar (ms). */
 export const REMOTE_TIMEOUT_MS = 8000;
