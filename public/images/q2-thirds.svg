@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <rect width="800" height="450" fill="#1A1A1D"/>
+  <!-- Subtle horizon & subject silhouette -->
+  <rect x="0" y="300" width="800" height="150" fill="#232327"/>
+  <circle cx="533" cy="182" r="34" fill="#3B3A37"/>
+  <path d="M475 300c0-42 26-72 58-72s58 30 58 72" fill="#3B3A37"/>
+  <!-- 3x3 Grid -->
+  <line x1="266.6" y1="0" x2="266.6" y2="450" stroke="#F4F2ED" stroke-width="1.2" opacity="0.55"/>
+  <line x1="533.3" y1="0" x2="533.3" y2="450" stroke="#F4F2ED" stroke-width="1.2" opacity="0.55"/>
+  <line x1="0" y1="150" x2="800" y2="150" stroke="#F4F2ED" stroke-width="1.2" opacity="0.55"/>
+  <line x1="0" y1="300" x2="800" y2="300" stroke="#F4F2ED" stroke-width="1.2" opacity="0.55"/>
+  <!-- Intersections -->
+  <circle cx="266.6" cy="150" r="6" fill="#B91C1C"/>
+  <circle cx="533.3" cy="150" r="6" fill="#B91C1C"/>
+  <circle cx="266.6" cy="300" r="6" fill="#B91C1C"/>
+  <circle cx="533.3" cy="300" r="6" fill="#B91C1C"/>
+  <text x="28" y="38" fill="#C8C4BC" font-family="monospace" font-size="13" letter-spacing="2">VISOR DE ENCUADRE · COMPOSICIÓN</text>
+</svg>

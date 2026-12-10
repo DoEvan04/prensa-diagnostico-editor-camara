@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <rect width="800" height="500" fill="#18181A"/>
+  <rect x="36" y="36" width="728" height="428" stroke="#3A3834" stroke-width="1.5"/>
+  <!-- Corner viewfinder brackets -->
+  <path d="M68 104V68h36M732 104V68h-36M68 396v36h36M732 396v36h-36" stroke="#F4F2ED" stroke-width="2.5"/>
+  <!-- Center cross -->
+  <path d="M384 250h32M400 234v32" stroke="#F4F2ED" stroke-width="1.5" opacity="0.65"/>
+  <circle cx="400" cy="250" r="68" stroke="#C8C4BC" stroke-width="1" stroke-dasharray="4 6" opacity="0.5"/>
+  <!-- Telemetry -->
+  <text x="84" y="102" fill="#F4F2ED" font-family="monospace" font-size="16" letter-spacing="2">REC  24FPS  1/48</text>
+  <text x="580" y="102" fill="#B91C1C" font-family="monospace" font-size="16" font-weight="700" letter-spacing="2">● STBY</text>
+  <text x="84" y="416" fill="#9E9A92" font-family="monospace" font-size="14" letter-spacing="1.5">ISO 400   F2.8   5600K</text>
+  <text x="556" y="416" fill="#9E9A92" font-family="monospace" font-size="14" letter-spacing="1.5">TC 00:00:00:00</text>
+</svg>

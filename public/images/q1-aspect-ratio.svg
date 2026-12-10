@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <rect width="800" height="450" fill="#ECE9E1"/>
+  <!-- 16:9 -->
+  <rect x="44" y="148" width="210" height="118" fill="#FAF9F5" stroke="#141414" stroke-width="1.5"/>
+  <text x="149" y="213" text-anchor="middle" fill="#141414" font-family="monospace" font-size="18" font-weight="600">16:9</text>
+  <text x="149" y="294" text-anchor="middle" fill="#66625B" font-family="monospace" font-size="13">HORIZONTAL</text>
+  <!-- 9:16 -->
+  <rect x="292" y="92" width="118" height="210" fill="#FAF9F5" stroke="#141414" stroke-width="1.5"/>
+  <text x="351" y="203" text-anchor="middle" fill="#141414" font-family="monospace" font-size="18" font-weight="600">9:16</text>
+  <text x="351" y="330" text-anchor="middle" fill="#66625B" font-family="monospace" font-size="13">VERTICAL</text>
+  <!-- 1:1 -->
+  <rect x="448" y="132" width="134" height="134" fill="#FAF9F5" stroke="#141414" stroke-width="1.5"/>
+  <text x="515" y="205" text-anchor="middle" fill="#141414" font-family="monospace" font-size="18" font-weight="600">1:1</text>
+  <text x="515" y="294" text-anchor="middle" fill="#66625B" font-family="monospace" font-size="13">CUADRADO</text>
+  <!-- 21:9 -->
+  <rect x="612" y="168" width="148" height="64" fill="#FAF9F5" stroke="#141414" stroke-width="1.5"/>
+  <text x="686" y="206" text-anchor="middle" fill="#141414" font-family="monospace" font-size="17" font-weight="600">21:9</text>
+  <text x="686" y="260" text-anchor="middle" fill="#66625B" font-family="monospace" font-size="13">PANORÁMICO</text>
+  <text x="44" y="48" fill="#66625B" font-family="monospace" font-size="13" letter-spacing="2">REFERENCIA DE RELACIONES DE ASPECTO</text>
+</svg>

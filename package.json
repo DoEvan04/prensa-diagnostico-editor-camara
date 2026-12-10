@@ -1,0 +1,17 @@
+{
+  "name": "prensa-diagnostico-editor-camara",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Prueba diagnóstica de edición y grabación de video para postulantes a Editor/Cámara de Prensa Estudiantil.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  }
+}

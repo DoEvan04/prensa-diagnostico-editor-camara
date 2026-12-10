@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <rect width="800" height="450" fill="#18181A"/>
+  <text x="36" y="42" fill="#C8C4BC" font-family="monospace" font-size="13" letter-spacing="2">GRABACIÓN EN MOVIMIENTO · ESTABILIZACIÓN</text>
+  <!-- Horizon line -->
+  <line x1="60" y1="225" x2="740" y2="225" stroke="#3A3834" stroke-width="1.5" stroke-dasharray="6 6"/>
+  <!-- Smooth motion curve -->
+  <path d="M80 240 C 200 220, 320 220, 440 226 C 560 232, 640 222, 720 225" stroke="#F4F2ED" stroke-width="2.5"/>
+  <!-- Shaky curve -->
+  <path d="M80 290 L130 250 L180 320 L240 245 L300 330 L360 260 L420 315" stroke="#B91C1C" stroke-width="1.5" opacity="0.65"/>
+  <!-- Phone frame -->
+  <rect x="330" y="158" width="140" height="84" rx="8" fill="#232327" stroke="#F4F2ED" stroke-width="2"/>
+  <circle cx="400" cy="200" r="16" stroke="#B91C1C" stroke-width="1.5"/>
+</svg>
