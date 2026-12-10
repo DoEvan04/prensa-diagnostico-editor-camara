@@ -22,7 +22,9 @@ import {
 } from '../services/scoring';
 import {
   clearSubmissions,
+  deleteRemoteSubmission,
   deleteSubmission,
+  fetchRemoteSubmissions,
   getSubmission,
   getSubmissions,
   isAdminAuthenticated,
@@ -208,6 +210,20 @@ export function mountAdminPanel(root: HTMLElement, options: AdminPanelOptions): 
   let query = '';
   let statusFilter: StatusFilter = 'all';
   let selectedId: string | null = null;
+  let syncedOnce = false;
+  let active = true;
+
+  async function syncRemote(showFeedback: boolean): Promise<void> {
+    if (!isRemoteEnabled()) return;
+    const { ok, count } = await fetchRemoteSubmissions();
+    if (!active) return;
+    if (ok) {
+      renderDashboard();
+      if (showFeedback) showToast(`Sincronizado (${count} registros remotos)`, 'success');
+    } else if (showFeedback) {
+      showToast('No se pudo conectar con Google Sheets', 'error');
+    }
+  }
 
   /* ------------------------------- Login --------------------------------- */
 
@@ -258,6 +274,10 @@ export function mountAdminPanel(root: HTMLElement, options: AdminPanelOptions): 
   /* ----------------------------- Dashboard ------------------------------- */
 
   function renderDashboard(): void {
+    if (isRemoteEnabled() && !syncedOnce) {
+      syncedOnce = true;
+      void syncRemote(false);
+    }
     if (selectedId) {
       const sub = getSubmission(selectedId);
       if (sub) return renderDetail(sub);
@@ -301,6 +321,9 @@ export function mountAdminPanel(root: HTMLElement, options: AdminPanelOptions): 
           </div>
           <div class="btn-group">
             <button class="btn btn--primary" data-action="export" ${all.length ? '' : 'disabled'}>Exportar CSV</button>
+            ${isRemoteEnabled()
+              ? `<button class="btn btn--ghost" data-action="sync-remote">Sincronizar</button>`
+              : ''}
             ${isRemoteEnabled() && failedSync
               ? `<button class="btn btn--ghost" data-action="retry-sync">Reintentar (${failedSync})</button>`
               : ''}
@@ -557,6 +580,12 @@ export function mountAdminPanel(root: HTMLElement, options: AdminPanelOptions): 
         showToast(`CSV exportado (${all.length} registros)`, 'success');
         break;
       }
+      case 'sync-remote': {
+        target.setAttribute('disabled', '');
+        await syncRemote(true);
+        target.removeAttribute('disabled');
+        break;
+      }
       case 'retry-sync': {
         target.setAttribute('disabled', '');
         const { sent, failed } = await retryFailedSync();
@@ -603,6 +632,7 @@ export function mountAdminPanel(root: HTMLElement, options: AdminPanelOptions): 
         if (!sub) return;
         if (window.confirm(`¿Eliminar el registro de "${sub.applicant.fullName}"? Esta acción no se puede deshacer.`)) {
           deleteSubmission(sub.id);
+          if (isRemoteEnabled()) void deleteRemoteSubmission(sub.id);
           selectedId = null;
           showToast('Registro eliminado', 'success');
           renderList();
@@ -626,6 +656,7 @@ export function mountAdminPanel(root: HTMLElement, options: AdminPanelOptions): 
   else renderLogin();
 
   return () => {
+    active = false;
     root.removeEventListener('click', onClick);
     window.clearInterval(lockTimer);
   };

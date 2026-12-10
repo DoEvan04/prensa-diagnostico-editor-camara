@@ -1,6 +1,6 @@
 # Prueba diagnóstica · Editor/Cámara · Prensa Estudiantil
 
-Aplicación web (HTML + TypeScript + Vite, **sin dependencias de runtime**) para evaluar a postulantes al puesto de Editor/Cámara.
+Aplicación web (HTML + TypeScript + Vite, **sin dependencias de runtime**) para evaluar a postulantes al puesto de Editor/Cámara de Prensa Estudiantil (Fe y Alegría 17).
 
 ## Uso
 
@@ -11,85 +11,113 @@ npm run build     # verificación de tipos + build de producción en dist/
 npm run preview   # sirve la carpeta dist/
 ```
 
-- **Postulante:** abre la URL raíz. Registro → 10 preguntas (una por pantalla, sin volver atrás) → confirmación. Nunca ve su puntaje.
-- **Administrador:** enlace discreto “Acceso Admin” en el pie de página (o `#/admin`). PIN por defecto: **2026** (cámbialo en `src/config.ts`).
+- **Postulante:** abre la URL raíz. Registro interactivo ("Pase de Prensa / Claqueta en Vivo") → 10 preguntas (una por pantalla, sin volver atrás) → confirmación con pase sellado `ENVIADO`. Nunca ve su puntaje.
+- **Administrador:** botón discreto “Acceso Admin” en el pie de página (o `#/admin`). PIN por defecto: **2026** (cámbialo en `src/config.ts`).
 
-## Estructura
+## Conectar con Google Sheets (sincronización bidireccional multi-dispositivo)
 
-```
-src/
-  config.ts                 PIN de admin y URL de Google Apps Script
-  data/questions.ts         Banco de preguntas y respuestas correctas
-  types/quiz.ts             Tipos compartidos
-  services/scoring.ts       Cálculo de puntajes (18 auto + 2 manual = 20)
-  services/storage.ts       localStorage + envío opcional a Google Sheets
-  services/export.ts        CSV, filas para Sheets y resumen copiable
-  components/ApplicantFlow.ts  Vista pública del postulante
-  components/AdminPanel.ts     Panel privado
-  utils/                    Helpers de DOM y CSV
-  App.ts, main.ts, styles.css
-```
+`localStorage` siempre guarda una copia local. Para que las pruebas enviadas desde cualquier celular o PC aparezcan automáticamente en tu **Google Sheet** y en tu **Panel de Administrador**:
 
-> Los componentes están en `.ts` puro (sin React) para no añadir dependencias innecesarias.
-
-## Conectar con Google Sheets (opcional)
-
-localStorage siempre guarda una copia. Para centralizar los envíos de varios equipos:
-
-1. Crea una hoja de Google Sheets → **Extensiones → Apps Script** y pega:
+1. Crea una hoja de Google Sheets → **Extensiones → Apps Script**, borra el contenido y pega:
 
 ```js
 const SHEET_NAME = 'Respuestas';
+const ADMIN_PIN = '2026'; // Debe coincidir con src/config.ts
 
+function jsonResponse(payload) {
+  return ContentService.createTextOutput(JSON.stringify(payload))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function getOrCreateSheet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  return ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME);
+}
+
+function findRowById(sheet, id) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return -1;
+  const ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues().flat();
+  const idx = ids.indexOf(id);
+  return idx === -1 ? -1 : idx + 2;
+}
+
+// GET: el Panel Admin lee todas las respuestas enviadas desde cualquier dispositivo
+function doGet(e) {
+  const pin = (e && e.parameter && e.parameter.pin) ? String(e.parameter.pin) : '';
+  if (pin !== ADMIN_PIN) {
+    return jsonResponse({ ok: false, error: 'PIN inválido' });
+  }
+  const sheet = getOrCreateSheet();
+  const lastRow = sheet.getLastRow();
+  const lastCol = sheet.getLastColumn();
+  if (lastRow < 2 || lastCol < 2) {
+    return jsonResponse({ ok: true, submissions: [] });
+  }
+  const rawJsonCells = sheet.getRange(2, lastCol, lastRow - 1, 1).getValues().flat();
+  const submissions = [];
+  for (let i = 0; i < rawJsonCells.length; i++) {
+    const raw = rawJsonCells[i];
+    if (!raw) continue;
+    try {
+      submissions.push(JSON.parse(raw));
+    } catch (_) {}
+  }
+  return jsonResponse({ ok: true, submissions });
+}
+
+// POST: guarda nuevos envíos (público) y revisiones manuales / borrados (con PIN)
 function doPost(e) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
     const data = JSON.parse(e.postData.contents);
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const sheet = ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME);
-
-    if (data.type === 'submission' && sheet.getLastRow() === 0) {
-      sheet.appendRow(data.headers);
-      sheet.setFrozenRows(1);
-    }
-
-    // Busca la fila por ID (columna A) para no duplicar registros.
-    const ids = sheet.getLastRow() > 1
-      ? sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getValues().flat()
-      : [];
-    const rowIndex = ids.indexOf(data.id); // -1 si no existe
-    const rowNumber = rowIndex + 2;
+    const sheet = getOrCreateSheet();
 
     if (data.type === 'submission') {
-      if (rowIndex === -1) sheet.appendRow(data.row);
-      else sheet.getRange(rowNumber, 1, 1, data.row.length).setValues([data.row]);
-    } else if (data.type === 'review' && rowIndex !== -1) {
-      // Columnas 7, 8 y 9: puntaje manual, nota final y estado.
-      sheet.getRange(rowNumber, 7, 1, 3).setValues([[data.manualScore, data.finalScore, data.status]]);
+      if (sheet.getLastRow() === 0) {
+        sheet.appendRow([...data.headers, '__json']);
+        sheet.setFrozenRows(1);
+      }
+      const fullRow = [...data.row, JSON.stringify(data.submission || {})];
+      const rowNumber = findRowById(sheet, data.id);
+      if (rowNumber === -1) {
+        sheet.appendRow(fullRow);
+      } else {
+        sheet.getRange(rowNumber, 1, 1, fullRow.length).setValues([fullRow]);
+      }
+      return jsonResponse({ ok: true });
     }
 
-    return ContentService.createTextOutput(JSON.stringify({ ok: true }))
-      .setMimeType(ContentService.MimeType.JSON);
+    if (String(data.pin || '') !== ADMIN_PIN) {
+      return jsonResponse({ ok: false, error: 'No autorizado' });
+    }
+
+    const rowNumber = findRowById(sheet, data.id);
+    if (data.type === 'review' && rowNumber !== -1) {
+      // Columnas 7, 8 y 9: puntaje manual, nota final y estado.
+      sheet.getRange(rowNumber, 7, 1, 3).setValues([[data.manualScore, data.finalScore, data.status]]);
+      if (data.submission) {
+        sheet.getRange(rowNumber, sheet.getLastColumn()).setValue(JSON.stringify(data.submission));
+      }
+    } else if (data.type === 'delete' && rowNumber !== -1) {
+      sheet.deleteRow(rowNumber);
+    }
+
+    return jsonResponse({ ok: true });
   } finally {
     lock.releaseLock();
   }
 }
 ```
 
-2. **Implementar → Nueva implementación → Aplicación web**. Ejecutar como: *Yo*. Acceso: *Cualquier usuario*. Copia la URL `/exec`.
-3. Pégala en `src/config.ts` (`GOOGLE_APPS_SCRIPT_URL`) o crea `.env.local`:
-
-```
-VITE_GOOGLE_APPS_SCRIPT_URL=https://script.google.com/macros/s/XXXX/exec
-```
-
-4. Vuelve a compilar (`npm run build`). Los envíos fallidos se pueden reintentar desde el panel de administrador.
-
-Más detalles técnicos en los comentarios de `src/services/storage.ts`.
+2. Pulsa **Implementar → Nueva implementación → Aplicación web**.
+   - Ejecutar como: **Yo**
+   - Quién tiene acceso: **Cualquier usuario**
+   - Autoriza los permisos y copia la URL que termina en `/exec`.
+3. Pega esa URL en `src/config.ts` (`GOOGLE_APPS_SCRIPT_URL`) y haz `git push` (GitHub Actions volverá a desplegar automáticamente en ~35 segundos).
 
 ## Notas
 
 - El CSV usa `;` y BOM UTF-8 para abrirse correctamente en Excel en español.
-- El PIN y las respuestas correctas viven en el código del cliente: esto evita accesos casuales, pero no es seguridad fuerte. Para una evaluación de alto riesgo, califica en el servidor (Apps Script).
-- El panel de administrador lee los datos del navegador en el que se abrió; para consolidar varios dispositivos usa Google Sheets.
+- GitHub Pages es alojamiento estático; por seguridad GitHub no permite incrustar tokens de escritura de repositorio en código público del navegador, por eso Google Sheets + Apps Script actúa como backend gratuito y persistente.

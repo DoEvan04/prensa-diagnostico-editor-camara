@@ -1,40 +1,23 @@
 /**
  * ============================================================================
- *  ALMACENAMIENTO DE RESULTADOS
+ *  ALMACENAMIENTO Y SINCRONIZACIÓN DE RESULTADOS (LOCAL + REMOTO BIDIRECCIONAL)
  * ============================================================================
  *
  *  1) localStorage (siempre activo, respaldo automático)
- *     Cada envío se guarda primero en el navegador (clave SUBMISSIONS_KEY).
- *     El panel de administrador lee estos datos. Importante: localStorage es
- *     por dispositivo/navegador, así que el panel solo ve los envíos hechos
- *     en ESTE navegador. Para centralizar envíos de varios equipos, conecta
- *     Google Sheets (paso 2).
+ *     Cada envío se guarda primero en el navegador del postulante.
  *
- *  2) Google Sheets mediante Google Apps Script (opcional)
- *     a. Crea una hoja de cálculo en Google Sheets.
- *     b. Menú Extensiones → Apps Script. Pega el código de README.md
- *        (sección "Conectar con Google Sheets") y guarda.
- *     c. Implementar → Nueva implementación → Tipo: "Aplicación web".
- *          - Ejecutar como: "Yo".
- *          - Quién tiene acceso: "Cualquier usuario".
- *        Autoriza los permisos y copia la URL que termina en /exec.
- *     d. Pega esa URL en src/config.ts (GOOGLE_APPS_SCRIPT_URL) o crea un
- *        archivo .env.local con:
- *          VITE_GOOGLE_APPS_SCRIPT_URL=https://script.google.com/macros/s/XXXX/exec
- *     e. Vuelve a ejecutar `npm run build` (o reinicia `npm run dev`).
+ *  2) Google Sheets mediante Google Apps Script (sincronización bidireccional)
+ *     - POST (postulantes): envía cada prueba a Google Sheets con `mode: 'no-cors'`.
+ *     - GET  (admin): al abrir el panel de administrador (o pulsar "Sincronizar"),
+ *       consulta `GET <URL>?pin=<ADMIN_PIN>` para traer TODAS las respuestas
+ *       enviadas desde cualquier celular o PC y las fusiona en el panel.
+ *     - POST (revisión manual / borrado): envía `pin` + nota manual para
+ *       actualizar la hoja de cálculo en tiempo real.
  *
- *     Cómo se envía: POST con `mode: 'no-cors'` y `Content-Type: text/plain`
- *     para evitar el preflight CORS que Apps Script no responde. La respuesta
- *     es "opaca" (no se puede leer), por eso se considera enviado si la red
- *     no falla. Si falla, el registro queda marcado como "failed" y puede
- *     reintentarse desde el panel de administrador ("Reintentar envío").
- *
- *     Payloads:
- *       { type: 'submission', id, headers: string[], row: (string|number)[] }
- *       { type: 'review', id, manualScore, finalScore, status, reviewedAt }
+ *     Instrucciones de conexión y código completo de Apps Script en README.md.
  * ============================================================================
  */
-import { GOOGLE_APPS_SCRIPT_URL, REMOTE_TIMEOUT_MS } from '../config';
+import { ADMIN_PIN, GOOGLE_APPS_SCRIPT_URL, REMOTE_TIMEOUT_MS } from '../config';
 import type { ApplicantInfo, InProgressSession, Submission } from '../types/quiz';
 import { buildResultRow, getResultHeaders } from './export';
 import { STATUS_LABELS, getFinalScore, getStatus } from './scoring';
@@ -76,6 +59,19 @@ function removeKey(storage: Storage, key: string): void {
   } catch {
     // Almacenamiento no disponible: nada que limpiar.
   }
+}
+
+function isValidSubmission(value: unknown): value is Submission {
+  if (!value || typeof value !== 'object') return false;
+  const s = value as Partial<Submission>;
+  return (
+    typeof s.id === 'string' &&
+    typeof s.submittedAt === 'string' &&
+    !!s.applicant &&
+    typeof s.applicant.fullName === 'string' &&
+    !!s.answers &&
+    typeof s.answers === 'object'
+  );
 }
 
 /* ------------------------ Envíos (localStorage) --------------------------- */
@@ -166,7 +162,7 @@ export function setAdminAuthenticated(value: boolean): void {
   else removeKey(sessionStorage, ADMIN_AUTH_KEY);
 }
 
-/* ------------------------ Google Sheets (opcional) ------------------------ */
+/* -------------------- Google Sheets (bidireccional) ----------------------- */
 
 export function isRemoteEnabled(): boolean {
   return GOOGLE_APPS_SCRIPT_URL.length > 0;
@@ -198,6 +194,7 @@ function postSubmission(submission: Submission): Promise<boolean> {
     id: submission.id,
     headers: getResultHeaders(),
     row: buildResultRow(submission, 'sheet'),
+    submission: { ...submission, sync: 'sent' },
   });
 }
 
@@ -213,6 +210,45 @@ export async function submitResults(submission: Submission): Promise<Submission>
 
   const ok = await postSubmission(local);
   return updateSubmission(local.id, { sync: ok ? 'sent' : 'failed' }) ?? local;
+}
+
+/**
+ * Descarga todas las pruebas almacenadas en Google Sheets (enviadas desde
+ * cualquier dispositivo) y las fusiona en localStorage para el Panel Admin.
+ */
+export async function fetchRemoteSubmissions(): Promise<{ ok: boolean; count: number }> {
+  if (!isRemoteEnabled()) return { ok: false, count: 0 };
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), REMOTE_TIMEOUT_MS);
+  try {
+    const separator = GOOGLE_APPS_SCRIPT_URL.includes('?') ? '&' : '?';
+    const url = `${GOOGLE_APPS_SCRIPT_URL}${separator}pin=${encodeURIComponent(ADMIN_PIN)}`;
+    const response = await fetch(url, { method: 'GET', signal: controller.signal });
+    if (!response.ok) return { ok: false, count: 0 };
+
+    const data = (await response.json()) as { ok?: boolean; submissions?: unknown[] };
+    if (!data?.ok || !Array.isArray(data.submissions)) return { ok: false, count: 0 };
+
+    const merged = new Map<string, Submission>();
+    // Conserva primero los envíos locales que aún no se sincronizaron.
+    for (const local of getSubmissions()) {
+      if (local.sync !== 'sent') merged.set(local.id, local);
+    }
+    // Los registros remotos son la fuente principal para envíos sincronizados.
+    let remoteCount = 0;
+    for (const item of data.submissions) {
+      if (isValidSubmission(item)) {
+        merged.set(item.id, { ...item, sync: 'sent' });
+        remoteCount += 1;
+      }
+    }
+    saveAll(Array.from(merged.values()));
+    return { ok: true, count: remoteCount };
+  } catch {
+    return { ok: false, count: 0 };
+  } finally {
+    window.clearTimeout(timer);
+  }
 }
 
 /** Reintenta enviar a Sheets los registros que fallaron. */
@@ -231,10 +267,21 @@ export async function retryFailedSync(): Promise<{ sent: number; failed: number 
 export function syncReview(submission: Submission): Promise<boolean> {
   return postToAppsScript({
     type: 'review',
+    pin: ADMIN_PIN,
     id: submission.id,
     manualScore: submission.manualScore ?? '',
     finalScore: getFinalScore(submission),
     status: STATUS_LABELS[getStatus(submission)],
     reviewedAt: submission.reviewedAt ?? '',
+    submission: { ...submission, sync: 'sent' },
+  });
+}
+
+/** Elimina un registro también de Google Sheets si la sincronización está activa. */
+export function deleteRemoteSubmission(id: string): Promise<boolean> {
+  return postToAppsScript({
+    type: 'delete',
+    pin: ADMIN_PIN,
+    id,
   });
 }
