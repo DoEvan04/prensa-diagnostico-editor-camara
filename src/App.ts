@@ -6,7 +6,7 @@
 import { MEDIA } from './assets/media';
 import { mountAdminPanel, openAdminLoginModal } from './components/AdminPanel';
 import { mountApplicantFlow } from './components/ApplicantFlow';
-import { mountPracticalChallenge } from './components/PracticalChallenge';
+import { mountPracticalChallenge, renderReferenceVideoBlock } from './components/PracticalChallenge';
 import { isAdminAuthenticated, loadSubmissionReceipt } from './services/storage';
 import { escapeHtml, qs } from './utils/dom';
 
@@ -111,6 +111,7 @@ export function createApp(root: HTMLElement): void {
                 <div class="ledger__row"><dt>Test teórico</dt><dd class="ink-ok">Registrado</dd></div>
               </dl>`
             : '<p class="rail-footnote">Si abriste este enlace desde otro dispositivo, ingresa tus nombres y grado antes de subir tu video.</p>'}
+          ${renderReferenceVideoBlock()}
         </aside>
         <div id="reto-body" class="columns__body"></div>
       </section>`;

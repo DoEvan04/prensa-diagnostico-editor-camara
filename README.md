@@ -90,9 +90,14 @@ function doPost(e) {
     }
 
     if (data.type === 'video_upload') {
-      const folder = data.driveFolderId
-        ? DriveApp.getFolderById(data.driveFolderId)
-        : DriveApp.getRootFolder();
+      let folder;
+      if (data.driveFolderId) {
+        folder = DriveApp.getFolderById(data.driveFolderId);
+      } else {
+        const folderName = data.driveFolderName || 'Entregas Reto Dia del Nino - Prensa Estudiantil';
+        const existing = DriveApp.getFoldersByName(folderName);
+        folder = existing.hasNext() ? existing.next() : DriveApp.createFolder(folderName);
+      }
       const bytes = Utilities.base64Decode(data.base64Data);
       const blob = Utilities.newBlob(bytes, data.mimeType || 'video/mp4', data.fileName);
       const file = folder.createFile(blob);

@@ -36,16 +36,23 @@ export const VIDEO_UPLOAD_TIMEOUT_MS = 90000;
 export const PRACTICAL_CHALLENGE = {
   title: 'Día del niño',
   filePrefix: 'DiaDelNino_',
-  /** Ruta local o URL directa de MP4 (ej. './media/referencia-dia-del-nino.mp4'). */
-  referenceVideoUrl: '',
-  /** ID de archivo de Google Drive del video de referencia MP4 (reproducido embebido). */
+  /** Video de referencia MP4 reproducido directamente en la columna izquierda. */
+  referenceVideoUrl:
+    'https://github.com/DoEvan04/prensa-diagnostico-editor-camara/releases/download/v1.0-reto/referencia-dia-del-nino.mp4',
+  /** ID opcional de Google Drive si prefieres embebido de Drive en lugar de MP4 directo. */
   referenceVideoDriveId: '',
-  /** ID de archivo de Google Drive de `CLIPS.zip` para descarga directa sin abrir Drive. */
+  /** ID opcional de Google Drive de `CLIPS.zip` si prefieres descargar desde Drive. */
   clipsZipDriveId: '',
-  /** URL directa alternativa para `CLIPS.zip` (si no se usa Drive ID). */
-  clipsZipUrl: '',
-  /** ID de la carpeta de Google Drive donde Apps Script guardará las entregas. */
+  /** Descarga directa de `CLIPS.zip` (1.41 GB) alojada en GitHub Releases. */
+  clipsZipUrl:
+    'https://github.com/DoEvan04/prensa-diagnostico-editor-camara/releases/download/v1.0-reto/CLIPS.zip',
+  /**
+   * ID opcional de carpeta en Google Drive. Si queda vacío, el Apps Script crea
+   * automáticamente la carpeta `Entregas Reto Dia del Nino - Prensa Estudiantil` en tu Drive.
+   */
   uploadDriveFolderId: '',
+  /** Nombre de la carpeta que Apps Script creará/usará automáticamente en tu Drive. */
+  uploadDriveFolderName: 'Entregas Reto Dia del Nino - Prensa Estudiantil',
   /** Tamaño máximo recomendado para subida directa vía Apps Script (en MB). */
   maxVideoSizeMb: 35,
 } as const;

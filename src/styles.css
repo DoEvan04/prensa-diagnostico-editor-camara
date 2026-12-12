@@ -1137,6 +1137,21 @@ textarea {
   margin: 14px 0 0;
 }
 
+.rail-video {
+  display: grid;
+  gap: 10px;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--rule);
+}
+
+.rail-video__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
 /* --------------------- Reto Práctico (Día del niño) -------------------- */
 
 .challenge {

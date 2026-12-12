@@ -384,6 +384,7 @@ export async function uploadPracticalVideo(input: VideoUploadInput): Promise<Vid
           mimeType: input.file.type || 'video/mp4',
           base64Data,
           driveFolderId: PRACTICAL_CHALLENGE.uploadDriveFolderId,
+          driveFolderName: PRACTICAL_CHALLENGE.uploadDriveFolderName,
           uploadedAt,
         }),
         signal: controller.signal,

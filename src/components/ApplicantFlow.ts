@@ -29,7 +29,7 @@ import {
   submitResults,
 } from '../services/storage';
 import { escapeHtml, generateId, normalizeText, qs } from '../utils/dom';
-import { mountPracticalChallenge } from './PracticalChallenge';
+import { mountPracticalChallenge, renderReferenceVideoBlock } from './PracticalChallenge';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 const REGISTER_FIELDS = ['fullName', 'gradeSection', 'otherProgram'] as const;
@@ -650,6 +650,8 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
               Si necesitas cerrar esta ventana para editar tu video, puedes volver luego directamente a la etapa práctica.
             </p>
           </div>
+
+          ${renderReferenceVideoBlock()}
         </aside>
 
         <div id="challenge-mount" class="columns__body"></div>

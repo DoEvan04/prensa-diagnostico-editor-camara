@@ -66,6 +66,17 @@ function getClipsDownloadUrl(): string {
   return '';
 }
 
+export function renderReferenceVideoBlock(): string {
+  return `
+    <div class="rail-video">
+      <div class="rail-video__head">
+        <span class="meta-code">VIDEO DE REFERENCIA</span>
+        <span class="meta-code meta-code--muted">DÍA DEL NIÑO</span>
+      </div>
+      ${renderReferencePlayer()}
+    </div>`;
+}
+
 function renderReferencePlayer(): string {
   if (PRACTICAL_CHALLENGE.referenceVideoUrl) {
     return `
@@ -174,12 +185,7 @@ export function mountPracticalChallenge(
       </p>
 
       <div class="challenge__block">
-        <h3 class="challenge__subhead">01 · Video de referencia</h3>
-        ${renderReferencePlayer()}
-      </div>
-
-      <div class="challenge__block">
-        <h3 class="challenge__subhead">02 · Material de trabajo</h3>
+        <h3 class="challenge__subhead">01 · Material de trabajo</h3>
         <div class="download-strip">
           <div>
             <p class="download-strip__title">Paquete oficial de tomas (<code>CLIPS.zip</code>)</p>
@@ -196,12 +202,12 @@ export function mountPracticalChallenge(
       </div>
 
       <div class="challenge__block">
-        <h3 class="challenge__subhead">03 · Criterios de evaluación</h3>
+        <h3 class="challenge__subhead">02 · Criterios de evaluación</h3>
         <ol class="criteria-list">${criteriaMarkup}</ol>
       </div>
 
       <div class="challenge__block">
-        <h3 class="challenge__subhead">04 · Entrega del video editado</h3>
+        <h3 class="challenge__subhead">03 · Entrega del video editado</h3>
 
         <div class="filename-rule" role="note" aria-label="Regla obligatoria de nombre de archivo">
           <div class="filename-rule__top">
