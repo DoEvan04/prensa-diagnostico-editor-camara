@@ -527,6 +527,9 @@ export function mountPracticalChallenge(
         submissionId: receipt?.submissionId ?? null,
         applicantName,
         gradeSection,
+        onProgress: (percent) => {
+          statusNote.textContent = `Subiendo video… ${percent}% · No cierres esta ventana.`;
+        },
       });
 
       if (!result.ok) {

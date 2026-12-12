@@ -18,8 +18,8 @@ export const GOOGLE_APPS_SCRIPT_URL: string =
 /** Tiempo máximo de espera del envío remoto de texto antes de continuar (ms). */
 export const REMOTE_TIMEOUT_MS = 8000;
 
-/** Tiempo máximo de espera para subida de video al Apps Script (ms). */
-export const VIDEO_UPLOAD_TIMEOUT_MS = 90000;
+/** Tiempo máximo de espera para subida de video (ms) — soporta hasta 400 MB. */
+export const VIDEO_UPLOAD_TIMEOUT_MS = 600_000;
 
 /**
  * Configuración centralizada del Reto Práctico ("Día del niño").
@@ -50,6 +50,6 @@ export const PRACTICAL_CHALLENGE = {
   uploadDriveFolderId: '1_EEeHWUY8IGG74s5SG9KOy806Fx-nLqJ',
   /** Nombre de la carpeta que Apps Script creará/usará automáticamente en tu Drive. */
   uploadDriveFolderName: 'Entregas Reto Dia del Nino - Prensa Estudiantil',
-  /** Tamaño máximo recomendado para subida directa vía Apps Script (en MB). */
-  maxVideoSizeMb: 35,
+  /** Tamaño máximo permitido para el video editado (en MB). */
+  maxVideoSizeMb: 400,
 } as const;

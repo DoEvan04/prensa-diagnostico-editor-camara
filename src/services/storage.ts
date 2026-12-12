@@ -325,6 +325,7 @@ export interface VideoUploadInput {
   submissionId?: string | null;
   applicantName: string;
   gradeSection: string;
+  onProgress?: (percent: number) => void;
 }
 
 export interface VideoUploadResult {
@@ -332,13 +333,90 @@ export interface VideoUploadResult {
   remoteSent: boolean;
   uploadedAt: string;
   fileName: string;
+  fileUrl?: string;
   error?: string;
 }
 
+const DIRECT_BASE64_LIMIT_MB = 35;
+
 /**
- * Envía el video editado del reto práctico al Google Apps Script para guardarlo
- * en Google Drive y registrar su enlace en Google Sheets junto al postulante,
- * manteniendo respaldo en localStorage.
+ * Solicita al Apps Script una URL de subida reanudable de Google Drive (soporta hasta 400 MB+).
+ */
+async function initResumableUpload(
+  fileName: string,
+  mimeType: string,
+): Promise<{ uploadUrl: string } | null> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), REMOTE_TIMEOUT_MS * 2);
+  try {
+    const params = new URLSearchParams({
+      action: 'init_upload',
+      fileName,
+      mimeType,
+      folderId: PRACTICAL_CHALLENGE.uploadDriveFolderId,
+      origin: window.location.origin,
+    });
+    const separator = GOOGLE_APPS_SCRIPT_URL.includes('?') ? '&' : '?';
+    const response = await fetch(`${GOOGLE_APPS_SCRIPT_URL}${separator}${params.toString()}`, {
+      method: 'GET',
+      signal: controller.signal,
+    });
+    if (!response.ok) return null;
+    const data = (await response.json()) as { ok?: boolean; uploadUrl?: string };
+    return data?.ok && data.uploadUrl ? { uploadUrl: data.uploadUrl } : null;
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+/**
+ * Sube el archivo binario directamente a Google Drive mediante PUT (con progreso real).
+ */
+function putFileToDrive(
+  uploadUrl: string,
+  file: File,
+  onProgress?: (percent: number) => void,
+): Promise<{ ok: boolean; fileId?: string }> {
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', uploadUrl, true);
+    xhr.timeout = VIDEO_UPLOAD_TIMEOUT_MS;
+    xhr.setRequestHeader('Content-Type', file.type || 'video/mp4');
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && onProgress) {
+        onProgress(Math.min(99, Math.round((event.loaded / event.total) * 100)));
+      }
+    };
+
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress?.(100);
+        try {
+          const parsed = JSON.parse(xhr.responseText) as { id?: string };
+          resolve({ ok: true, fileId: parsed.id });
+        } catch {
+          resolve({ ok: true });
+        }
+      } else {
+        resolve({ ok: false });
+      }
+    };
+
+    xhr.onerror = () => resolve({ ok: false });
+    xhr.ontimeout = () => resolve({ ok: false });
+    xhr.send(file);
+  });
+}
+
+/**
+ * Envía el video editado del reto práctico (hasta 400 MB):
+ * 1. Intenta subida directa reanudable a Google Drive (sin límite de 50 MB de Apps Script)
+ *    y luego notifica a Apps Script para compartir el archivo y registrar el enlace en Sheets.
+ * 2. Si el archivo es <= 35 MB y el Apps Script aún no tiene `init_upload`, usa el envío
+ *    clásico en base64 como respaldo automático.
  */
 export async function uploadPracticalVideo(input: VideoUploadInput): Promise<VideoUploadResult> {
   const uploadedAt = new Date().toISOString();
@@ -353,47 +431,88 @@ export async function uploadPracticalVideo(input: VideoUploadInput): Promise<Vid
     };
   }
 
-  let base64Data = '';
-  try {
-    base64Data = await fileToBase64(input.file);
-  } catch {
-    return {
-      ok: false,
-      remoteSent: false,
-      uploadedAt,
-      fileName: input.fileName,
-      error: 'No se pudo leer el archivo seleccionado.',
-    };
-  }
-
   let remoteSent = false;
+  let fileUrl: string | undefined;
+
   if (isRemoteEnabled()) {
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), VIDEO_UPLOAD_TIMEOUT_MS);
-    try {
-      await fetch(GOOGLE_APPS_SCRIPT_URL, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          type: 'video_upload',
+    const mimeType = input.file.type || 'video/mp4';
+    const session = await initResumableUpload(input.fileName, mimeType);
+
+    if (session) {
+      const putResult = await putFileToDrive(session.uploadUrl, input.file, input.onProgress);
+      if (!putResult.ok) {
+        return {
+          ok: false,
+          remoteSent: false,
+          uploadedAt,
+          fileName: input.fileName,
+          error: 'Se interrumpió la subida a Google Drive. Verifica tu conexión e inténtalo de nuevo.',
+        };
+      }
+      remoteSent = true;
+      if (putResult.fileId) {
+        fileUrl = `https://drive.google.com/file/d/${putResult.fileId}/view`;
+        await postToAppsScript({
+          type: 'finalize_upload',
+          fileId: putResult.fileId,
           submissionId: input.submissionId ?? '',
           applicantName: input.applicantName,
           gradeSection: input.gradeSection,
           fileName: input.fileName,
-          mimeType: input.file.type || 'video/mp4',
-          base64Data,
-          driveFolderId: PRACTICAL_CHALLENGE.uploadDriveFolderId,
-          driveFolderName: PRACTICAL_CHALLENGE.uploadDriveFolderName,
           uploadedAt,
-        }),
-        signal: controller.signal,
-      });
-      remoteSent = true;
-    } catch {
-      remoteSent = false;
-    } finally {
-      window.clearTimeout(timer);
+        });
+      }
+    } else if (input.file.size <= DIRECT_BASE64_LIMIT_MB * 1024 * 1024) {
+      // Respaldo para archivos <= 35 MB si el Apps Script aún no tiene `init_upload`.
+      let base64Data = '';
+      try {
+        base64Data = await fileToBase64(input.file);
+      } catch {
+        return {
+          ok: false,
+          remoteSent: false,
+          uploadedAt,
+          fileName: input.fileName,
+          error: 'No se pudo leer el archivo seleccionado.',
+        };
+      }
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), VIDEO_UPLOAD_TIMEOUT_MS);
+      try {
+        await fetch(GOOGLE_APPS_SCRIPT_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            type: 'video_upload',
+            submissionId: input.submissionId ?? '',
+            applicantName: input.applicantName,
+            gradeSection: input.gradeSection,
+            fileName: input.fileName,
+            mimeType,
+            base64Data,
+            driveFolderId: PRACTICAL_CHALLENGE.uploadDriveFolderId,
+            driveFolderName: PRACTICAL_CHALLENGE.uploadDriveFolderName,
+            uploadedAt,
+          }),
+          signal: controller.signal,
+        });
+        remoteSent = true;
+        input.onProgress?.(100);
+      } catch {
+        remoteSent = false;
+      } finally {
+        window.clearTimeout(timer);
+      }
+    } else {
+      return {
+        ok: false,
+        remoteSent: false,
+        uploadedAt,
+        fileName: input.fileName,
+        error:
+          'Para subir videos mayores a 35 MB, actualiza tu Google Apps Script con el bloque `init_upload` (en README.md).',
+      };
     }
   }
 
@@ -402,6 +521,7 @@ export async function uploadPracticalVideo(input: VideoUploadInput): Promise<Vid
     updateSubmission(input.submissionId, {
       videoFileName: input.fileName,
       videoUploadedAt: uploadedAt,
+      ...(fileUrl ? { videoUrl: fileUrl } : {}),
     });
   }
   updateSubmissionReceipt({
@@ -424,5 +544,6 @@ export async function uploadPracticalVideo(input: VideoUploadInput): Promise<Vid
     remoteSent,
     uploadedAt,
     fileName: input.fileName,
+    fileUrl,
   };
 }
