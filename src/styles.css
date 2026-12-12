@@ -398,6 +398,10 @@ textarea {
   grid-template-columns: minmax(300px, 370px) minmax(0, 1fr);
 }
 
+.columns--reto {
+  grid-template-columns: minmax(360px, 440px) minmax(0, 1fr);
+}
+
 .slate {
   position: relative;
   border: 1px solid var(--ink);
@@ -1189,30 +1193,173 @@ textarea {
   color: var(--ink);
 }
 
-.video-frame {
-  position: relative;
+/* Reproductor vertical 9:16 con controles personalizados */
+
+.vplayer {
   width: 100%;
-  aspect-ratio: 16 / 9;
   border: 1px solid var(--ink);
   border-radius: var(--r);
-  background: #141414;
+  background: #111113;
+  overflow: hidden;
+  outline: none;
+}
+
+.vplayer:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.vplayer__stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  background: #111113;
   overflow: hidden;
 }
 
-.video-frame__media {
+.vplayer__video {
   display: block;
   width: 100%;
   height: 100%;
   border: 0;
   object-fit: contain;
+  cursor: pointer;
 }
 
-.video-frame--standby {
+.vplayer__bigplay {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 66px;
+  height: 66px;
   display: grid;
   place-items: center;
+  border: 1px solid var(--paper);
+  border-radius: var(--r);
+  background: rgba(20, 20, 20, 0.84);
+  color: var(--paper);
+  cursor: pointer;
+  opacity: 1;
+  transform: scale(1);
+  transition:
+    opacity 160ms var(--ease-out),
+    transform 160ms var(--ease-out),
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.vplayer__bigplay:active {
+  transform: scale(0.95);
+}
+
+.vplayer.is-playing .vplayer__bigplay {
+  opacity: 0;
+  transform: scale(0.92);
+  pointer-events: none;
+}
+
+.vplayer__controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--ink);
+  background: var(--paper-bright);
+  color: var(--ink);
+}
+
+.vp-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 130ms var(--ease-out),
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.vp-btn:active {
+  transform: scale(0.95);
+}
+
+.vplayer .vp-icon-pause,
+.vplayer.is-playing .vp-icon-play,
+.vplayer .vp-icon-muted,
+.vplayer.is-muted .vp-icon-vol {
+  display: none;
+}
+
+.vplayer.is-playing .vp-icon-pause,
+.vplayer.is-muted .vp-icon-muted {
+  display: block;
+}
+
+.vp-scrub {
+  flex: 1;
+  min-width: 60px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.vp-scrub__track {
+  width: 100%;
+  height: 5px;
+  background: var(--rule-light);
+  border-radius: 1px;
+  overflow: hidden;
+}
+
+.vp-scrub__fill {
+  width: 100%;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left center;
+}
+
+.vp-time {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
+.vplayer--standby {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 9 / 16;
   padding: 24px;
   background: var(--paper-bright);
   border-color: var(--rule);
+}
+
+.vplayer:fullscreen {
+  display: flex;
+  flex-direction: column;
+  border: 0;
+  border-radius: 0;
+  background: #0b0b0d;
+}
+
+.vplayer:fullscreen .vplayer__stage {
+  flex: 1;
+  aspect-ratio: auto;
+  height: 100%;
 }
 
 .video-standby {
@@ -1948,6 +2095,16 @@ textarea {
     background: var(--accent);
   }
 
+  .vplayer__bigplay:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .vp-btn:hover {
+    border-color: var(--ink);
+    background: var(--paper-hover);
+  }
+
   .link-btn:hover {
     color: var(--accent);
     text-decoration-color: var(--accent);
@@ -2063,8 +2220,14 @@ textarea {
 
 @media (max-width: 880px) {
   .columns,
-  .columns--slate {
+  .columns--slate,
+  .columns--reto {
     grid-template-columns: 1fr;
+  }
+
+  .rail-video .vplayer {
+    max-width: 420px;
+    margin: 0 auto;
   }
 
   .columns__rail {
@@ -2141,7 +2304,9 @@ textarea {
   }
 
   .btn:active:not(:disabled),
-  .rack-item:active .rack-item__face {
+  .rack-item:active .rack-item__face,
+  .vp-btn:active,
+  .vplayer__bigplay:active {
     transform: none;
   }
 

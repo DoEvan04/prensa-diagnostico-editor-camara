@@ -70,42 +70,194 @@ export function renderReferenceVideoBlock(): string {
   return `
     <div class="rail-video">
       <div class="rail-video__head">
-        <span class="meta-code">VIDEO DE REFERENCIA</span>
+        <span class="meta-code">VIDEO DE REFERENCIA · 9:16</span>
         <span class="meta-code meta-code--muted">DÍA DEL NIÑO</span>
       </div>
       ${renderReferencePlayer()}
     </div>`;
 }
 
+function formatTimecode(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return '00:00';
+  const total = Math.floor(seconds);
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
 function renderReferencePlayer(): string {
   if (PRACTICAL_CHALLENGE.referenceVideoUrl) {
     return `
-      <div class="video-frame">
-        <video class="video-frame__media" controls playsinline preload="metadata"
-          src="${escapeHtml(PRACTICAL_CHALLENGE.referenceVideoUrl)}">
-          Tu navegador no admite reproducción de video HTML5.
-        </video>
+      <div class="vplayer" data-vplayer tabindex="0" aria-label="Reproductor de video de referencia">
+        <div class="vplayer__stage">
+          <video class="vplayer__video" playsinline preload="metadata"
+            src="${escapeHtml(PRACTICAL_CHALLENGE.referenceVideoUrl)}">
+            Tu navegador no admite reproducción de video HTML5.
+          </video>
+          <button type="button" class="vplayer__bigplay" data-vp-toggle aria-label="Reproducir video de referencia">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M7 5.2v13.6L19 12 7 5.2z"/></svg>
+          </button>
+        </div>
+
+        <div class="vplayer__controls">
+          <button type="button" class="vp-btn" data-vp-toggle aria-label="Reproducir o pausar">
+            <svg class="vp-icon-play" viewBox="0 0 18 18" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M5 3.5v11L14.5 9 5 3.5z"/></svg>
+            <svg class="vp-icon-pause" viewBox="0 0 18 18" width="15" height="15" fill="currentColor" aria-hidden="true"><rect x="4" y="3.5" width="3.5" height="11"/><rect x="10.5" y="3.5" width="3.5" height="11"/></svg>
+          </button>
+
+          <div class="vp-scrub" data-vp-scrub role="slider" tabindex="0"
+            aria-label="Línea de tiempo del video" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="vp-scrub__track">
+              <div class="vp-scrub__fill" data-vp-fill style="transform: scaleX(0)"></div>
+            </div>
+          </div>
+
+          <span class="vp-time" data-vp-time>00:00 / 00:00</span>
+
+          <button type="button" class="vp-btn" data-vp-mute aria-label="Silenciar o activar audio">
+            <svg class="vp-icon-vol" viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h3l4-3.5v11L6 11H3V7z"/><path d="M13 6.5a3.5 3.5 0 0 1 0 5"/></svg>
+            <svg class="vp-icon-muted" viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h3l4-3.5v11L6 11H3V7z"/><path d="m12.5 7 3.5 4M16 7l-3.5 4"/></svg>
+          </button>
+
+          <button type="button" class="vp-btn" data-vp-fs aria-label="Pantalla completa">
+            <svg viewBox="0 0 18 18" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" aria-hidden="true"><path d="M3 6.5V3h3.5M15 6.5V3h-3.5M3 11.5V15h3.5M15 11.5V15h-3.5"/></svg>
+          </button>
+        </div>
       </div>`;
   }
   if (PRACTICAL_CHALLENGE.referenceVideoDriveId) {
     const src = `https://drive.google.com/file/d/${encodeURIComponent(PRACTICAL_CHALLENGE.referenceVideoDriveId)}/preview`;
     return `
-      <div class="video-frame">
-        <iframe class="video-frame__media" src="${escapeHtml(src)}"
-          title="Video de referencia · Reto Día del niño"
-          allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe>
+      <div class="vplayer">
+        <div class="vplayer__stage">
+          <iframe class="vplayer__video" src="${escapeHtml(src)}"
+            title="Video de referencia · Reto Día del niño"
+            allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe>
+        </div>
       </div>`;
   }
   return `
-    <div class="video-frame video-frame--standby">
+    <div class="vplayer vplayer--standby">
       <div class="video-standby">
-        <span class="meta-code">REPRODUCTOR INTEGRADO · MP4</span>
+        <span class="meta-code">REPRODUCTOR 9:16 · MP4</span>
         <p class="video-standby__text">
-          El video de referencia se reproducirá aquí mismo en cuanto se configure
-          <code>referenceVideoUrl</code> o <code>referenceVideoDriveId</code> en <code>src/config.ts</code>.
+          Configura <code>referenceVideoUrl</code> o <code>referenceVideoDriveId</code> en <code>src/config.ts</code>.
         </p>
       </div>
     </div>`;
+}
+
+/**
+ * Conecta los botones de reproducción personalizados, scrubber y teclado
+ * del reproductor vertical 9:16 dentro de `root`.
+ */
+export function bindReferenceVideoPlayer(root: ParentNode): void {
+  const player = root.querySelector<HTMLElement>('[data-vplayer]');
+  if (!player) return;
+  const video = player.querySelector<HTMLVideoElement>('video');
+  const scrub = player.querySelector<HTMLElement>('[data-vp-scrub]');
+  const fill = player.querySelector<HTMLElement>('[data-vp-fill]');
+  const timeEl = player.querySelector<HTMLElement>('[data-vp-time]');
+  if (!video || !scrub || !fill || !timeEl) return;
+
+  const syncPlayState = (): void => {
+    player.classList.toggle('is-playing', !video.paused && !video.ended);
+  };
+
+  const syncMuteState = (): void => {
+    player.classList.toggle('is-muted', video.muted || video.volume === 0);
+  };
+
+  const syncProgress = (): void => {
+    const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+    const current = video.currentTime || 0;
+    const ratio = duration > 0 ? Math.min(1, Math.max(0, current / duration)) : 0;
+    fill.style.transform = `scaleX(${ratio})`;
+    scrub.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
+    timeEl.textContent = `${formatTimecode(current)} / ${formatTimecode(duration)}`;
+  };
+
+  const togglePlay = (): void => {
+    if (video.paused || video.ended) {
+      void video.play().catch(() => undefined);
+    } else {
+      video.pause();
+    }
+  };
+
+  const seekFromClientX = (clientX: number): void => {
+    const rect = scrub.getBoundingClientRect();
+    if (rect.width <= 0 || !Number.isFinite(video.duration) || video.duration <= 0) return;
+    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    video.currentTime = ratio * video.duration;
+    syncProgress();
+  };
+
+  player.querySelectorAll<HTMLButtonElement>('[data-vp-toggle]').forEach((btn) => {
+    btn.addEventListener('click', togglePlay);
+  });
+
+  video.addEventListener('click', togglePlay);
+  video.addEventListener('play', syncPlayState);
+  video.addEventListener('pause', syncPlayState);
+  video.addEventListener('ended', syncPlayState);
+  video.addEventListener('loadedmetadata', syncProgress);
+  video.addEventListener('timeupdate', syncProgress);
+  video.addEventListener('volumechange', syncMuteState);
+
+  player.querySelector<HTMLButtonElement>('[data-vp-mute]')?.addEventListener('click', () => {
+    video.muted = !video.muted;
+    syncMuteState();
+  });
+
+  player.querySelector<HTMLButtonElement>('[data-vp-fs]')?.addEventListener('click', () => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => undefined);
+    } else if (player.requestFullscreen) {
+      void player.requestFullscreen().catch(() => undefined);
+    } else if (video.requestFullscreen) {
+      void video.requestFullscreen().catch(() => undefined);
+    }
+  });
+
+  let scrubbing = false;
+  scrub.addEventListener('pointerdown', (event) => {
+    scrubbing = true;
+    scrub.setPointerCapture(event.pointerId);
+    seekFromClientX(event.clientX);
+  });
+  scrub.addEventListener('pointermove', (event) => {
+    if (scrubbing) seekFromClientX(event.clientX);
+  });
+  scrub.addEventListener('pointerup', (event) => {
+    if (!scrubbing) return;
+    scrubbing = false;
+    scrub.releasePointerCapture(event.pointerId);
+  });
+  scrub.addEventListener('pointercancel', () => {
+    scrubbing = false;
+  });
+
+  player.addEventListener('keydown', (event) => {
+    if (event.key === ' ' || event.key === 'k' || event.key === 'K') {
+      event.preventDefault();
+      togglePlay();
+    } else if (event.key === 'm' || event.key === 'M') {
+      event.preventDefault();
+      video.muted = !video.muted;
+      syncMuteState();
+    } else if (event.key === 'ArrowRight' && Number.isFinite(video.duration)) {
+      event.preventDefault();
+      video.currentTime = Math.min(video.duration, video.currentTime + 5);
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      video.currentTime = Math.max(0, video.currentTime - 5);
+    }
+  });
+
+  syncPlayState();
+  syncMuteState();
+  syncProgress();
 }
 
 export interface PracticalChallengeOptions {

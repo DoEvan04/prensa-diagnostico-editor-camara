@@ -29,7 +29,11 @@ import {
   submitResults,
 } from '../services/storage';
 import { escapeHtml, generateId, normalizeText, qs } from '../utils/dom';
-import { mountPracticalChallenge, renderReferenceVideoBlock } from './PracticalChallenge';
+import {
+  bindReferenceVideoPlayer,
+  mountPracticalChallenge,
+  renderReferenceVideoBlock,
+} from './PracticalChallenge';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 const REGISTER_FIELDS = ['fullName', 'gradeSection', 'otherProgram'] as const;
@@ -609,7 +613,7 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
     const dateText = receipt ? formatTodayDate(new Date(receipt.submittedAt)) : formatTodayDate();
 
     root.innerHTML = `
-      <section class="columns columns--slate view-enter" aria-labelledby="done-title">
+      <section class="columns columns--reto view-enter" aria-labelledby="done-title">
         <aside class="columns__rail">
           <div class="slate slate--sealed" aria-label="Pase de prensa sellado como enviado">
             <div class="slate__arm slate__arm--closed" aria-hidden="true"></div>
@@ -657,6 +661,7 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
         <div id="challenge-mount" class="columns__body"></div>
       </section>`;
 
+    bindReferenceVideoPlayer(root);
     mountPracticalChallenge(qs<HTMLElement>(root, '#challenge-mount'), { receipt });
   }
 

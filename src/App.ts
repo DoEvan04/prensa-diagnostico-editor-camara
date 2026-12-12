@@ -6,7 +6,11 @@
 import { MEDIA } from './assets/media';
 import { mountAdminPanel, openAdminLoginModal } from './components/AdminPanel';
 import { mountApplicantFlow } from './components/ApplicantFlow';
-import { mountPracticalChallenge, renderReferenceVideoBlock } from './components/PracticalChallenge';
+import {
+  bindReferenceVideoPlayer,
+  mountPracticalChallenge,
+  renderReferenceVideoBlock,
+} from './components/PracticalChallenge';
 import { isAdminAuthenticated, loadSubmissionReceipt } from './services/storage';
 import { escapeHtml, qs } from './utils/dom';
 
@@ -96,7 +100,7 @@ export function createApp(root: HTMLElement): void {
     const gradeSection = receipt?.applicant.gradeSection || '—';
 
     container.innerHTML = `
-      <section class="columns columns--slate view-enter">
+      <section class="columns columns--reto view-enter">
         <aside class="columns__rail">
           <p class="eyebrow">ETAPA PRÁCTICA · ENTREGA</p>
           <h1 class="headline headline--sm">Reto “Día del niño”</h1>
@@ -116,6 +120,7 @@ export function createApp(root: HTMLElement): void {
         <div id="reto-body" class="columns__body"></div>
       </section>`;
 
+    bindReferenceVideoPlayer(container);
     mountPracticalChallenge(qs<HTMLElement>(container, '#reto-body'), {
       receipt,
       standalone: true,
