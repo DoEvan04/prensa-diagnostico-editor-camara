@@ -46,11 +46,8 @@ export const PRACTICAL_CHALLENGE = {
   /** Descarga directa de `CLIPS.zip` (1.41 GB) alojada en GitHub Releases. */
   clipsZipUrl:
     'https://github.com/DoEvan04/prensa-diagnostico-editor-camara/releases/download/v1.0-reto/CLIPS.zip',
-  /**
-   * ID opcional de carpeta en Google Drive. Si queda vacío, el Apps Script crea
-   * automáticamente la carpeta `Entregas Reto Dia del Nino - Prensa Estudiantil` en tu Drive.
-   */
-  uploadDriveFolderId: '',
+  /** ID de la carpeta en Google Drive donde Apps Script guardará las entregas. */
+  uploadDriveFolderId: '1_EEeHWUY8IGG74s5SG9KOy806Fx-nLqJ',
   /** Nombre de la carpeta que Apps Script creará/usará automáticamente en tu Drive. */
   uploadDriveFolderName: 'Entregas Reto Dia del Nino - Prensa Estudiantil',
   /** Tamaño máximo recomendado para subida directa vía Apps Script (en MB). */
