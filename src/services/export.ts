@@ -34,6 +34,7 @@ export function getResultHeaders(): string[] {
     `Nota final (/${MAX_TOTAL_SCORE})`,
     'Estado',
     ...QUESTIONS.map((q, i) => `P${i + 1} · ${q.topic}`),
+    'Video reto práctico',
   ];
 }
 
@@ -62,6 +63,7 @@ export function buildResultRow(sub: Submission, mode: 'csv' | 'sheet'): Array<st
     num(getFinalScore(sub)),
     STATUS_LABELS[getStatus(sub)],
     ...answers,
+    sub.videoUrl || sub.videoFileName || '',
   ];
 }
 
@@ -86,6 +88,9 @@ export function buildSummaryText(sub: Submission): string {
     `Pregunta abierta: ${sub.manualScore === null ? 'Pendiente' : formatScore(sub.manualScore)}/${MAX_MANUAL_SCORE}`,
     `Nota final: ${formatScore(getFinalScore(sub))}/${MAX_TOTAL_SCORE}${status === 'pending' ? ' (provisional)' : ''}`,
     `Estado: ${STATUS_LABELS[status]}`,
+    ...(sub.videoUrl || sub.videoFileName
+      ? [`Video reto práctico: ${sub.videoUrl || sub.videoFileName}`]
+      : []),
     '',
     'Detalle:',
   ];

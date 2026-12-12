@@ -1120,6 +1120,251 @@ textarea {
   color: var(--ink-secondary);
 }
 
+.done-confirm {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--rule);
+}
+
+.done-confirm__copy {
+  margin: 8px 0 0;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+}
+
+.rail-return {
+  margin: 14px 0 0;
+}
+
+/* --------------------- Reto Práctico (Día del niño) -------------------- */
+
+.challenge {
+  display: grid;
+  gap: 28px;
+  max-width: 680px;
+}
+
+.challenge__lead {
+  margin: -14px 0 0;
+  font-size: 0.94rem;
+  line-height: 1.6;
+  color: var(--ink-secondary);
+}
+
+.challenge__lead strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.challenge__block {
+  display: grid;
+  gap: 12px;
+  padding-top: 20px;
+  border-top: 1px solid var(--rule);
+}
+
+.challenge__subhead {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.video-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--ink);
+  border-radius: var(--r);
+  background: #141414;
+  overflow: hidden;
+}
+
+.video-frame__media {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  object-fit: contain;
+}
+
+.video-frame--standby {
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--paper-bright);
+  border-color: var(--rule);
+}
+
+.video-standby {
+  text-align: center;
+  max-width: 42ch;
+}
+
+.video-standby__text {
+  margin: 8px 0 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.download-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  background: var(--paper-bright);
+}
+
+.download-strip__title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.download-strip__note {
+  margin: 3px 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.criteria-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule-light);
+}
+
+.criteria-list__item {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--rule-light);
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+.criteria-list__num {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.filename-rule {
+  padding: 14px 16px;
+  border: 1px solid var(--ink);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r);
+  background: var(--paper-bright);
+}
+
+.filename-rule__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.filename-rule__pattern {
+  margin: 8px 0 4px;
+  font-size: 0.94rem;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.filename-rule__example {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.filename-rule code,
+.download-strip code,
+.video-standby code,
+.file-feedback code {
+  font-family: var(--mono);
+  font-size: 0.84em;
+  color: var(--ink);
+}
+
+.challenge-identity {
+  margin-top: 4px;
+}
+
+.upload-form {
+  display: grid;
+  gap: 14px;
+}
+
+.file-input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px dashed var(--rule);
+  border-radius: var(--r);
+  background: var(--paper-bright);
+  font-size: 0.86rem;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.file-input:focus {
+  outline: none;
+  border-color: var(--ink);
+}
+
+.file-feedback {
+  padding: 10px 12px;
+  border-left: 2px solid var(--rule);
+  font-size: 0.84rem;
+  line-height: 1.45;
+  background: var(--paper-bright);
+}
+
+.file-feedback--ok {
+  border-left-color: var(--ok);
+  color: var(--ok);
+}
+
+.file-feedback--warn {
+  border-left-color: var(--warn);
+  color: var(--warn);
+}
+
+.file-feedback--error {
+  border-left-color: var(--accent);
+  color: var(--accent);
+}
+
+.check-row--inline {
+  border-top: 1px solid var(--rule-light);
+}
+
+.upload-receipt {
+  padding: 12px 14px;
+  border: 1px solid var(--ok);
+  border-radius: var(--r);
+  background: rgba(39, 88, 44, 0.05);
+}
+
+.upload-receipt__text {
+  margin: 4px 0 0;
+  font-size: 0.86rem;
+  color: var(--ink);
+  word-break: break-word;
+}
+
 /* ------------------------------- Modal --------------------------------- */
 
 .modal-backdrop {

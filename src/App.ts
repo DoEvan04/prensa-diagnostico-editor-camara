@@ -6,10 +6,12 @@
 import { MEDIA } from './assets/media';
 import { mountAdminPanel, openAdminLoginModal } from './components/AdminPanel';
 import { mountApplicantFlow } from './components/ApplicantFlow';
-import { isAdminAuthenticated } from './services/storage';
+import { mountPracticalChallenge } from './components/PracticalChallenge';
+import { isAdminAuthenticated, loadSubmissionReceipt } from './services/storage';
 import { escapeHtml, qs } from './utils/dom';
 
 const ADMIN_HASH = '#/admin';
+const RETO_HASH = '#/reto';
 
 function renderHeaderLogos(): string {
   const logos = [MEDIA.logos.prensa, MEDIA.logos.school].filter(
@@ -88,18 +90,58 @@ export function createApp(root: HTMLElement): void {
     });
   });
 
+  function mountStandaloneReto(container: HTMLElement): () => void {
+    const receipt = loadSubmissionReceipt();
+    const fullName = receipt?.applicant.fullName || 'Postulante';
+    const gradeSection = receipt?.applicant.gradeSection || '—';
+
+    container.innerHTML = `
+      <section class="columns columns--slate view-enter">
+        <aside class="columns__rail">
+          <p class="eyebrow">ETAPA PRÁCTICA · ENTREGA</p>
+          <h1 class="headline headline--sm">Reto “Día del niño”</h1>
+          <p class="rail-copy">
+            Vuelve aquí en cualquier momento para ver el video de referencia, descargar <code>CLIPS.zip</code> y subir tu edición final.
+          </p>
+          ${receipt
+            ? `
+              <dl class="ledger">
+                <div class="ledger__row"><dt>Postulante</dt><dd class="dd-sans">${escapeHtml(fullName)}</dd></div>
+                <div class="ledger__row"><dt>Grado</dt><dd>${escapeHtml(gradeSection)}</dd></div>
+                <div class="ledger__row"><dt>Test teórico</dt><dd class="ink-ok">Registrado</dd></div>
+              </dl>`
+            : '<p class="rail-footnote">Si abriste este enlace desde otro dispositivo, ingresa tus nombres y grado antes de subir tu video.</p>'}
+        </aside>
+        <div id="reto-body" class="columns__body"></div>
+      </section>`;
+
+    mountPracticalChallenge(qs<HTMLElement>(container, '#reto-body'), {
+      receipt,
+      standalone: true,
+      onGoHome: goHome,
+    });
+    return () => undefined;
+  }
+
   function route(): void {
     closeModal?.();
     closeModal = null;
     cleanup();
 
     const isAdmin = location.hash === ADMIN_HASH;
+    const isReto = location.hash === RETO_HASH;
     adminTrigger.hidden = isAdmin;
     adminLabel.hidden = !isAdmin;
     studioTag.hidden = isAdmin;
     document.body.classList.toggle('is-admin', isAdmin);
 
-    cleanup = isAdmin ? mountAdminPanel(view, { onExit: goHome }) : mountApplicantFlow(view);
+    if (isAdmin) {
+      cleanup = mountAdminPanel(view, { onExit: goHome });
+    } else if (isReto) {
+      cleanup = mountStandaloneReto(view);
+    } else {
+      cleanup = mountApplicantFlow(view);
+    }
     window.scrollTo({ top: 0 });
   }
 

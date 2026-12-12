@@ -17,7 +17,13 @@
  *     Instrucciones de conexión y código completo de Apps Script en README.md.
  * ============================================================================
  */
-import { ADMIN_PIN, GOOGLE_APPS_SCRIPT_URL, REMOTE_TIMEOUT_MS } from '../config';
+import {
+  ADMIN_PIN,
+  GOOGLE_APPS_SCRIPT_URL,
+  PRACTICAL_CHALLENGE,
+  REMOTE_TIMEOUT_MS,
+  VIDEO_UPLOAD_TIMEOUT_MS,
+} from '../config';
 import type { ApplicantInfo, InProgressSession, Submission } from '../types/quiz';
 import { buildResultRow, getResultHeaders } from './export';
 import { STATUS_LABELS, getFinalScore, getStatus } from './scoring';
@@ -29,8 +35,11 @@ const RECEIPT_KEY = 'prensa-quiz:receipt:v1';
 const ADMIN_AUTH_KEY = 'prensa-quiz:admin:v1';
 
 export interface SubmissionReceipt {
+  submissionId: string;
   applicant: ApplicantInfo;
   submittedAt: string;
+  videoFileName?: string | null;
+  videoUploadedAt?: string | null;
 }
 
 /* ----------------------------- Utilidades -------------------------------- */
@@ -130,14 +139,25 @@ export function clearSession(): void {
   removeKey(sessionStorage, SESSION_KEY);
 }
 
-/** Bloquea la pestaña tras enviar para impedir reenvíos o volver atrás. */
+/**
+ * Bloquea el reenvío tras terminar el test y guarda el comprobante en localStorage
+ * para que el postulante pueda volver más tarde a subir su video del reto práctico.
+ */
 export function markDeviceSubmitted(receipt?: SubmissionReceipt): void {
   writeJson(sessionStorage, SUBMITTED_FLAG_KEY, true);
-  if (receipt) writeJson(sessionStorage, RECEIPT_KEY, receipt);
+  if (receipt) writeJson(localStorage, RECEIPT_KEY, receipt);
 }
 
 export function loadSubmissionReceipt(): SubmissionReceipt | null {
-  return readJson<SubmissionReceipt | null>(sessionStorage, RECEIPT_KEY, null);
+  return readJson<SubmissionReceipt | null>(localStorage, RECEIPT_KEY, null);
+}
+
+export function updateSubmissionReceipt(patch: Partial<SubmissionReceipt>): SubmissionReceipt | null {
+  const current = loadSubmissionReceipt();
+  if (!current) return null;
+  const updated: SubmissionReceipt = { ...current, ...patch };
+  writeJson(localStorage, RECEIPT_KEY, updated);
+  return updated;
 }
 
 export function hasDeviceSubmitted(): boolean {
@@ -147,7 +167,7 @@ export function hasDeviceSubmitted(): boolean {
 /** Permite que otro postulante rinda la prueba en esta misma pestaña. */
 export function resetDeviceSubmitted(): void {
   removeKey(sessionStorage, SUBMITTED_FLAG_KEY);
-  removeKey(sessionStorage, RECEIPT_KEY);
+  removeKey(localStorage, RECEIPT_KEY);
   clearSession();
 }
 
@@ -284,4 +304,124 @@ export function deleteRemoteSubmission(id: string): Promise<boolean> {
     pin: ADMIN_PIN,
     id,
   });
+}
+
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const comma = result.indexOf(',');
+      resolve(comma >= 0 ? result.slice(comma + 1) : result);
+    };
+    reader.onerror = () => reject(new Error('No se pudo leer el archivo de video.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+export interface VideoUploadInput {
+  file: File;
+  fileName: string;
+  submissionId?: string | null;
+  applicantName: string;
+  gradeSection: string;
+}
+
+export interface VideoUploadResult {
+  ok: boolean;
+  remoteSent: boolean;
+  uploadedAt: string;
+  fileName: string;
+  error?: string;
+}
+
+/**
+ * Envía el video editado del reto práctico al Google Apps Script para guardarlo
+ * en Google Drive y registrar su enlace en Google Sheets junto al postulante,
+ * manteniendo respaldo en localStorage.
+ */
+export async function uploadPracticalVideo(input: VideoUploadInput): Promise<VideoUploadResult> {
+  const uploadedAt = new Date().toISOString();
+  const maxBytes = PRACTICAL_CHALLENGE.maxVideoSizeMb * 1024 * 1024;
+  if (input.file.size > maxBytes) {
+    return {
+      ok: false,
+      remoteSent: false,
+      uploadedAt,
+      fileName: input.fileName,
+      error: `El archivo supera el límite de ${PRACTICAL_CHALLENGE.maxVideoSizeMb} MB.`,
+    };
+  }
+
+  let base64Data = '';
+  try {
+    base64Data = await fileToBase64(input.file);
+  } catch {
+    return {
+      ok: false,
+      remoteSent: false,
+      uploadedAt,
+      fileName: input.fileName,
+      error: 'No se pudo leer el archivo seleccionado.',
+    };
+  }
+
+  let remoteSent = false;
+  if (isRemoteEnabled()) {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), VIDEO_UPLOAD_TIMEOUT_MS);
+    try {
+      await fetch(GOOGLE_APPS_SCRIPT_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          type: 'video_upload',
+          submissionId: input.submissionId ?? '',
+          applicantName: input.applicantName,
+          gradeSection: input.gradeSection,
+          fileName: input.fileName,
+          mimeType: input.file.type || 'video/mp4',
+          base64Data,
+          driveFolderId: PRACTICAL_CHALLENGE.uploadDriveFolderId,
+          uploadedAt,
+        }),
+        signal: controller.signal,
+      });
+      remoteSent = true;
+    } catch {
+      remoteSent = false;
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
+
+  // Respaldo local en el registro y en el comprobante del postulante.
+  if (input.submissionId) {
+    updateSubmission(input.submissionId, {
+      videoFileName: input.fileName,
+      videoUploadedAt: uploadedAt,
+    });
+  }
+  updateSubmissionReceipt({
+    videoFileName: input.fileName,
+    videoUploadedAt: uploadedAt,
+  });
+
+  if (isRemoteEnabled() && !remoteSent) {
+    return {
+      ok: false,
+      remoteSent: false,
+      uploadedAt,
+      fileName: input.fileName,
+      error: 'No se pudo conectar con Google Drive/Sheets. Revisa tu conexión e inténtalo nuevamente.',
+    };
+  }
+
+  return {
+    ok: true,
+    remoteSent,
+    uploadedAt,
+    fileName: input.fileName,
+  };
 }

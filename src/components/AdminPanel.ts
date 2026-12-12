@@ -361,6 +361,7 @@ export function mountAdminPanel(root: HTMLElement, options: AdminPanelOptions): 
                 <th scope="col" class="num">Auto /${MAX_AUTO_SCORE}</th>
                 <th scope="col" class="num">Abierta /${MAX_MANUAL_SCORE}</th>
                 <th scope="col" class="num">Final /${MAX_TOTAL_SCORE}</th>
+                <th scope="col">Video</th>
                 <th scope="col">Estado</th>
                 <th scope="col"><span class="sr-only">Acciones</span></th>
               </tr>
@@ -396,7 +397,7 @@ export function mountAdminPanel(root: HTMLElement, options: AdminPanelOptions): 
 
     if (!list.length) {
       tbody.innerHTML = `
-        <tr class="empty-row"><td colspan="9">
+        <tr class="empty-row"><td colspan="10">
           ${all.length ? 'Ningún postulante coincide con el filtro actual.' : 'Aún no hay pruebas enviadas en este navegador.'}
         </td></tr>`;
       return;
@@ -405,6 +406,11 @@ export function mountAdminPanel(root: HTMLElement, options: AdminPanelOptions): 
     tbody.innerHTML = list
       .map((s) => {
         const status = getStatus(s);
+        const videoCell = s.videoUrl
+          ? `<a class="link-btn" href="${escapeHtml(s.videoUrl)}" target="_blank" rel="noopener">Ver video ↗</a>`
+          : s.videoFileName
+            ? `<span class="status-label ink-ok" title="${escapeHtml(s.videoFileName)}">Enviado</span>`
+            : '<span class="muted">—</span>';
         return `
           <tr>
             <td data-label="Postulante"><strong class="cell-name">${escapeHtml(s.applicant.fullName)}</strong></td>
@@ -414,6 +420,7 @@ export function mountAdminPanel(root: HTMLElement, options: AdminPanelOptions): 
             <td data-label="Auto /${MAX_AUTO_SCORE}" class="num mono-num">${formatScore(computeAutoScore(s.answers))}</td>
             <td data-label="Abierta /${MAX_MANUAL_SCORE}" class="num mono-num">${s.manualScore === null ? '—' : formatScore(s.manualScore)}</td>
             <td data-label="Final /${MAX_TOTAL_SCORE}" class="num mono-num"><strong>${formatScore(getFinalScore(s))}</strong></td>
+            <td data-label="Video" class="nowrap">${videoCell}</td>
             <td data-label="Estado">${statusText(status)}</td>
             <td class="cell-action"><button class="link-btn" data-action="view" data-id="${escapeHtml(s.id)}">Ver detalle →</button></td>
           </tr>`;
@@ -525,6 +532,13 @@ export function mountAdminPanel(root: HTMLElement, options: AdminPanelOptions): 
             <div><dt>Programas</dt><dd>${escapeHtml(formatPrograms(sub.applicant))}</dd></div>
             <div><dt>Enviado</dt><dd>${escapeHtml(formatDateTime(sub.submittedAt))}</dd></div>
             <div><dt>Registro</dt><dd>${syncText(sub)}</dd></div>
+            <div><dt>Video reto práctico</dt><dd>${
+              sub.videoUrl
+                ? `<a class="link-btn" href="${escapeHtml(sub.videoUrl)}" target="_blank" rel="noopener">${escapeHtml(sub.videoFileName || 'Abrir video en Drive')} ↗</a>`
+                : sub.videoFileName
+                  ? `<span class="mono-num">${escapeHtml(sub.videoFileName)}</span>`
+                  : '<span class="muted">Pendiente de entrega</span>'
+            }</dd></div>
           </dl>
           <div id="score-summary" class="kpi-strip" aria-live="polite">${scoreSummary(sub)}</div>
         </header>

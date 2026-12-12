@@ -1,5 +1,5 @@
 /**
- * Tipos compartidos de la prueba diagnóstica.
+ * Tipos compartidos de la prueba diagnóstica y del reto práctico.
  */
 
 export type EditingProgram =
@@ -65,6 +65,10 @@ export interface Submission {
   manualScore: number | null;
   reviewedAt: string | null;
   sync: SyncStatus;
+  /** Datos opcionales de la entrega del reto práctico ("Día del niño"). */
+  videoUrl?: string | null;
+  videoFileName?: string | null;
+  videoUploadedAt?: string | null;
 }
 
 /** Progreso del postulante mientras responde (se guarda en sessionStorage). */

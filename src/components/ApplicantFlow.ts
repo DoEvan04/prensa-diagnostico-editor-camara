@@ -29,6 +29,7 @@ import {
   submitResults,
 } from '../services/storage';
 import { escapeHtml, generateId, normalizeText, qs } from '../utils/dom';
+import { mountPracticalChallenge } from './PracticalChallenge';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 const REGISTER_FIELDS = ['fullName', 'gradeSection', 'otherProgram'] as const;
@@ -181,6 +182,9 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
               <span id="pass-status" class="slate__stamp">COMPLETAR FICHA</span>
             </div>
           </div>
+          <p class="rail-return">
+            <a class="link-btn" href="#/reto">¿Ya enviaste el test? Ir al reto “Día del niño” →</a>
+          </p>
         </aside>
 
         <div class="columns__body">
@@ -586,7 +590,7 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
         </div>
       </section>`;
 
-    markDeviceSubmitted({ applicant: current.applicant, submittedAt });
+    markDeviceSubmitted({ submissionId: submission.id, applicant: current.applicant, submittedAt });
     clearSession();
     session = null;
 
@@ -636,19 +640,22 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
               <span class="seal-stamp">ENVIADO</span>
             </div>
           </div>
+
+          <div class="done-confirm">
+            <h1 id="done-title" class="headline headline--xs">¡Prueba enviada con éxito!</h1>
+            <p class="done-confirm__copy">
+              Tus respuestas han sido registradas y serán revisadas por el equipo de Prensa Estudiantil.
+            </p>
+            <p class="rail-footnote">
+              Si necesitas cerrar esta ventana para editar tu video, puedes volver luego directamente a la etapa práctica.
+            </p>
+          </div>
         </aside>
 
-        <div class="columns__body done-body">
-          <div class="section-rule">
-            <span class="meta-code">TOMA REGISTRADA · CORTE</span>
-          </div>
-          <h1 id="done-title" class="headline">¡Prueba enviada con éxito!</h1>
-          <p class="done-copy">
-            Tus respuestas han sido registradas y serán revisadas por el equipo de Prensa Estudiantil.
-          </p>
-          <p class="rail-footnote">Ya puedes cerrar esta ventana. Gracias por postular.</p>
-        </div>
+        <div id="challenge-mount" class="columns__body"></div>
       </section>`;
+
+    mountPracticalChallenge(qs<HTMLElement>(root, '#challenge-mount'), { receipt });
   }
 
   render(false);

@@ -89,6 +89,42 @@ function doPost(e) {
       return jsonResponse({ ok: true });
     }
 
+    if (data.type === 'video_upload') {
+      const folder = data.driveFolderId
+        ? DriveApp.getFolderById(data.driveFolderId)
+        : DriveApp.getRootFolder();
+      const bytes = Utilities.base64Decode(data.base64Data);
+      const blob = Utilities.newBlob(bytes, data.mimeType || 'video/mp4', data.fileName);
+      const file = folder.createFile(blob);
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      const fileUrl = file.getUrl();
+
+      // Busca la fila del postulante por submissionId o por nombre completo (columna C).
+      let rowNumber = data.submissionId ? findRowById(sheet, data.submissionId) : -1;
+      if (rowNumber === -1 && sheet.getLastRow() >= 2 && data.applicantName) {
+        const names = sheet.getRange(2, 3, sheet.getLastRow() - 1, 1).getValues().flat();
+        const idx = names.findIndex(
+          (n) => String(n).trim().toLowerCase() === String(data.applicantName).trim().toLowerCase()
+        );
+        if (idx !== -1) rowNumber = idx + 2;
+      }
+
+      if (rowNumber !== -1) {
+        const lastCol = sheet.getLastColumn();
+        // Columna penúltima = "Video reto práctico", última = "__json"
+        sheet.getRange(rowNumber, lastCol - 1).setValue(fileUrl);
+        const rawJson = sheet.getRange(rowNumber, lastCol).getValue();
+        try {
+          const parsed = rawJson ? JSON.parse(rawJson) : {};
+          parsed.videoUrl = fileUrl;
+          parsed.videoFileName = data.fileName;
+          parsed.videoUploadedAt = data.uploadedAt || new Date().toISOString();
+          sheet.getRange(rowNumber, lastCol).setValue(JSON.stringify(parsed));
+        } catch (_) {}
+      }
+      return jsonResponse({ ok: true, fileUrl });
+    }
+
     if (String(data.pin || '') !== ADMIN_PIN) {
       return jsonResponse({ ok: false, error: 'No autorizado' });
     }
