@@ -569,6 +569,112 @@ textarea {
   max-width: 56ch;
 }
 
+/* Selector protagonista de 2 cargos (Editor/Cámara y Entrevistador) */
+
+.role-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.role-btn {
+  display: grid;
+  padding: 0;
+  text-align: left;
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  background: var(--paper-bright);
+  color: var(--ink);
+  overflow: hidden;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 140ms var(--ease-out),
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+.role-btn:active {
+  transform: scale(0.985);
+}
+
+.role-btn__media {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #18181a;
+  border-bottom: 1px solid var(--rule);
+  overflow: hidden;
+}
+
+.role-btn__media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 220ms var(--ease-out);
+}
+
+.role-btn__body {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+}
+
+.role-btn__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  background: var(--paper);
+  color: var(--ink);
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.role-btn__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.role-btn__title {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+
+.role-btn__meta {
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.role-btn.is-selected {
+  border-color: var(--ink);
+  background: var(--accent-tint);
+}
+
+.role-btn.is-selected .role-btn__media {
+  border-bottom-color: var(--ink);
+}
+
+.role-btn.is-selected .role-btn__icon {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.role-btn.is-selected .role-btn__title {
+  color: var(--accent);
+}
+
 /* Rack de herramientas de producción */
 
 .rack {
@@ -2085,6 +2191,20 @@ textarea {
     background: var(--accent-tint);
   }
 
+  .role-btn:hover {
+    border-color: var(--ink);
+    background: var(--paper-hover);
+  }
+
+  .role-btn:hover .role-btn__media img {
+    transform: scale(1.03);
+  }
+
+  .role-btn.is-selected:hover {
+    border-color: var(--accent);
+    background: var(--accent-tint);
+  }
+
   .btn--ghost:hover:not(:disabled) {
     border-color: var(--ink);
     background: var(--paper-hover);
@@ -2266,7 +2386,8 @@ textarea {
     display: none;
   }
 
-  .field-pair {
+  .field-pair,
+  .role-grid {
     grid-template-columns: 1fr;
   }
 
@@ -2305,8 +2426,13 @@ textarea {
 
   .btn:active:not(:disabled),
   .rack-item:active .rack-item__face,
+  .role-btn:active,
   .vp-btn:active,
   .vplayer__bigplay:active {
+    transform: none;
+  }
+
+  .role-btn:hover .role-btn__media img {
     transform: none;
   }
 

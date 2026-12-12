@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <rect width="800" height="450" fill="#ECE9E1"/>
+  <rect x="36" y="36" width="728" height="378" fill="#FAF9F5" stroke="#141414" stroke-width="1.5"/>
+  <line x1="36" y1="92" x2="764" y2="92" stroke="#C8C4BC" stroke-width="1"/>
+  <text x="64" y="70" fill="#B91C1C" font-family="monospace" font-size="13" font-weight="700" letter-spacing="2">MANUAL DE ESTILO · PRENSA ESTUDIANTIL</text>
+  <text x="640" y="70" fill="#66625B" font-family="monospace" font-size="13">NORMA RAE</text>
+  <!-- Four typographic specimens -->
+  <line x1="218" y1="92" x2="218" y2="414" stroke="#DCD8CF" stroke-width="1"/>
+  <line x1="400" y1="92" x2="400" y2="414" stroke="#DCD8CF" stroke-width="1"/>
+  <line x1="582" y1="92" x2="582" y2="414" stroke="#DCD8CF" stroke-width="1"/>
+  <text x="127" y="255" text-anchor="middle" fill="#141414" font-family="Georgia, serif" font-size="88" font-weight="600">ü</text>
+  <text x="127" y="320" text-anchor="middle" fill="#66625B" font-family="monospace" font-size="12" letter-spacing="1.5">DIÉRESIS</text>
+  <text x="309" y="255" text-anchor="middle" fill="#141414" font-family="Georgia, serif" font-size="88" font-weight="600">á</text>
+  <text x="309" y="320" text-anchor="middle" fill="#66625B" font-family="monospace" font-size="12" letter-spacing="1.5">TILDACIÓN</text>
+  <text x="491" y="255" text-anchor="middle" fill="#B91C1C" font-family="Georgia, serif" font-size="84" font-weight="600">¿?</text>
+  <text x="491" y="320" text-anchor="middle" fill="#66625B" font-family="monospace" font-size="12" letter-spacing="1.5">SIGNOS</text>
+  <text x="673" y="255" text-anchor="middle" fill="#141414" font-family="Georgia, serif" font-size="78" font-weight="600">Aa</text>
+  <text x="673" y="320" text-anchor="middle" fill="#66625B" font-family="monospace" font-size="12" letter-spacing="1.5">MAYÚSCULAS</text>
+</svg>

@@ -1,24 +1,35 @@
 /**
- * Flujo público del postulante:
- *   1. Registro interactivo ("Pase de Prensa / Claqueta en Vivo")
- *   2. Cuestionario visual (1 pregunta por pantalla, sin retroceso)
- *   3. Confirmación ("Toma registrada / Corte" con pase sellado ENVIADO)
- *
- * Reglas de privacidad:
- * - Nunca se muestra puntaje ni respuestas correctas al postulante.
- * - No existe botón para volver a preguntas anteriores.
- * - Tras enviar, la pestaña queda bloqueada en la pantalla de confirmación.
+ * Flujo público del postulante (soporta 2 perfiles: Editor/Cámara y Entrevistador):
+ *   1. Registro interactivo ("Pase de Prensa / Claqueta en Vivo") con selector de rol
+ *   2. Cuestionario visual específico por rol (1 pregunta por pantalla, sin retroceso)
+ *   3. Confirmación:
+ *      - Editor/Cámara: pase sellado ENVIADO + etapa práctica "Día del niño"
+ *      - Entrevistador: únicamente confirmación sobria (sin reto de video)
  */
 import { MEDIA, type MediaImage } from '../assets/media';
-import { EDITING_PROGRAMS, QUESTIONS } from '../data/questions';
+import {
+  EDITING_PROGRAMS,
+  GRADES,
+  INTERVIEW_INTERESTS,
+  ROLE_LABELS,
+  SECTIONS,
+  getQuestionsForRole,
+} from '../data/questions';
 import type {
+  ApplicantRole,
   ChoiceQuestion,
   EditingProgram,
   InProgressSession,
+  InterviewInterest,
   OpenQuestion,
   Submission,
 } from '../types/quiz';
-import { computeAutoScore, formatPrograms } from '../services/scoring';
+import {
+  computeAutoScore,
+  formatProfileDetails,
+  formatRole,
+  getApplicantRole,
+} from '../services/scoring';
 import {
   clearSession,
   hasDeviceSubmitted,
@@ -36,10 +47,10 @@ import {
 } from './PracticalChallenge';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
-const REGISTER_FIELDS = ['fullName', 'gradeSection', 'otherProgram'] as const;
+const REGISTER_FIELDS = ['role', 'fullName', 'grade', 'section', 'otherProgram'] as const;
 type RegisterField = (typeof REGISTER_FIELDS)[number];
 
-/** Iconografía técnica minimalista (15px) para el rack de herramientas. */
+/** Iconografía técnica minimalista para herramientas de edición. */
 const TOOL_ICONS: Record<EditingProgram, string> = {
   CapCut:
     '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4.5" cy="4.5" r="2"/><circle cx="4.5" cy="11.5" r="2"/><path d="M6.2 5.6 13.5 11M6.2 10.4 13.5 5"/></svg>',
@@ -53,19 +64,26 @@ const TOOL_ICONS: Record<EditingProgram, string> = {
     '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9"/></svg>',
 };
 
+/** Logos vectoriales a medida para los 2 botones grandes de rol. */
+const ROLE_LOGOS: Record<ApplicantRole, string> = {
+  editor:
+    '<svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><rect x="3" y="8" width="15" height="12"/><path d="M18 12l7-3.5v11L18 16"/><path d="M6.5 8V5h8v3"/></svg>',
+  interviewer:
+    '<svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="10" y="3.5" width="8" height="12" rx="4"/><path d="M6.5 13.5a7.5 7.5 0 0 0 15 0"/><path d="M14 21v4M10 25h8"/></svg>',
+};
+
 function isEditingProgram(value: string): value is EditingProgram {
   return (EDITING_PROGRAMS as readonly string[]).includes(value);
 }
 
+function isInterviewInterest(value: string): value is InterviewInterest {
+  return (INTERVIEW_INTERESTS as readonly string[]).includes(value);
+}
+
 function isValidSession(value: InProgressSession | null): value is InProgressSession {
-  return (
-    !!value &&
-    typeof value.currentIndex === 'number' &&
-    value.currentIndex >= 0 &&
-    value.currentIndex < QUESTIONS.length &&
-    !!value.applicant &&
-    typeof value.answers === 'object'
-  );
+  if (!value || !value.applicant || typeof value.answers !== 'object') return false;
+  const total = getQuestionsForRole(getApplicantRole(value.applicant)).length;
+  return typeof value.currentIndex === 'number' && value.currentIndex >= 0 && value.currentIndex < total;
 }
 
 function pad2(n: number): string {
@@ -76,10 +94,6 @@ function formatTodayDate(date = new Date()): string {
   return `${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}/${date.getFullYear()}`;
 }
 
-/**
- * Conecta el fallback local en cualquier imagen con `data-fallback` para
- * garantizar que nunca se muestre un ícono de imagen rota.
- */
 function bindImageFallbacks(container: ParentNode): void {
   container.querySelectorAll<HTMLImageElement>('img[data-fallback]').forEach((img) => {
     const applyFallback = (): void => {
@@ -123,7 +137,7 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
     renderQuestion(session, animateStep);
   }
 
-  /* ---------------------- Registro: Pase / Claqueta ---------------------- */
+  /* ---------------------- Registro: Selector de Rol + Pase --------------- */
 
   function renderRegister(): void {
     const rackMarkup = EDITING_PROGRAMS.map(
@@ -140,10 +154,28 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
         </label>`,
     ).join('');
 
-    const coverMarkup = MEDIA.cover
-      ? renderMediaFigure(MEDIA.cover, 'media-frame--slate')
-      : '';
+    const interestsMarkup = INTERVIEW_INTERESTS.map(
+      (interest) => `
+        <label class="rack-item">
+          <input type="checkbox" name="interests" value="${escapeHtml(interest)}" />
+          <span class="rack-item__face">
+            <span class="rack-item__name">${escapeHtml(interest)}</span>
+            <span class="rack-item__check" aria-hidden="true">
+              <svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"><path d="M2 6.5 4.8 9.2 10 3"/></svg>
+            </span>
+          </span>
+        </label>`,
+    ).join('');
 
+    const gradeOptions = GRADES.map(
+      (g) => `<option value="${g}">${g} de Secundaria</option>`,
+    ).join('');
+    const sectionOptions = SECTIONS.map(
+      (s) => `<option value="${s}">Sección ${s}</option>`,
+    ).join('');
+
+    const editorImg = MEDIA.roles.editor;
+    const interviewerImg = MEDIA.roles.interviewer;
     const today = formatTodayDate();
 
     root.innerHTML = `
@@ -152,11 +184,17 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
           <div id="live-slate" class="slate" aria-label="Vista previa del pase de prensa">
             <div class="slate__arm" aria-hidden="true"></div>
             <div class="slate__bar">
-              <span class="slate__code">PASE DE PRENSA · TOMA 01</span>
+              <span class="slate__code">PASE DE PRENSA · 2026</span>
               <span class="slate__date">${escapeHtml(today)}</span>
             </div>
 
-            ${coverMarkup}
+            <div class="media-frame media-frame--slate">
+              <div class="media-frame__box">
+                <img id="slate-cover" src="${escapeHtml(editorImg.src)}"
+                  data-fallback="${escapeHtml(editorImg.fallback || '')}"
+                  alt="${escapeHtml(editorImg.alt)}" loading="eager" decoding="async" />
+              </div>
+            </div>
 
             <div class="slate__body">
               <div class="slate__field">
@@ -170,52 +208,97 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
                   <span id="pass-grade" class="slate__value slate__value--empty">—</span>
                 </div>
                 <div class="slate__field">
-                  <span class="slate__label">ROL</span>
-                  <span class="slate__value">EDITOR / CÁMARA</span>
+                  <span class="slate__label">CARGO</span>
+                  <span id="pass-role" class="slate__value slate__value--empty">POR ELEGIR</span>
                 </div>
               </div>
 
               <div class="slate__field">
-                <span class="slate__label">EQUIPO DE EDICIÓN</span>
-                <span id="pass-tools" class="slate__value slate__value--mono slate__value--empty">NINGUNO MARCADO</span>
+                <span id="pass-extra-label" class="slate__label">PERFIL TÉCNICO</span>
+                <span id="pass-extra" class="slate__value slate__value--mono slate__value--empty">SELECCIONA UN CARGO</span>
               </div>
             </div>
 
             <div class="slate__foot">
-              <span class="slate__meta">${QUESTIONS.length} PREGUNTAS · ~10 MIN · SIN RETROCESO</span>
+              <span class="slate__meta">10 PREGUNTAS · ~10 MIN · SIN RETROCESO</span>
               <span id="pass-status" class="slate__stamp">COMPLETAR FICHA</span>
             </div>
           </div>
-          <p class="rail-return">
-            <a class="link-btn" href="#/reto">¿Ya enviaste el test? Ir al reto “Día del niño” →</a>
+
+          <p id="editor-reto-link" class="rail-return">
+            <a class="link-btn" href="#/reto">¿Postulaste a Editor/Cámara? Ir al reto “Día del niño” →</a>
           </p>
         </aside>
 
         <div class="columns__body">
-          <p class="eyebrow">CONVOCATORIA AUDIOVISUAL · FE Y ALEGRÍA 17</p>
-          <h1 id="reg-title" class="headline">Prueba diagnóstica de edición y grabación de video</h1>
+          <p class="eyebrow">CONVOCATORIA · PRENSA ESTUDIANTIL · FE Y ALEGRÍA 17</p>
+          <h1 id="reg-title" class="headline">Prueba diagnóstica de ingreso a Prensa Estudiantil</h1>
           <p class="intro-copy">
-            Completa tu pase de prensa para iniciar la toma. Al avanzar entre preguntas no podrás regresar.
+            Elige primero el cargo al que postulas y completa tu pase de prensa. Al avanzar entre preguntas no podrás regresar.
           </p>
 
           <form id="register-form" class="form" novalidate>
+            <fieldset class="field">
+              <legend>Selecciona el cargo al que postulas <span class="req" aria-hidden="true">*</span></legend>
+              <div class="role-grid" role="radiogroup" aria-describedby="role-error">
+                <button type="button" class="role-btn" data-role="editor" aria-pressed="false">
+                  <span class="role-btn__media">
+                    <img src="${escapeHtml(editorImg.src)}" data-fallback="${escapeHtml(editorImg.fallback || '')}" alt="" />
+                  </span>
+                  <span class="role-btn__body">
+                    <span class="role-btn__icon">${ROLE_LOGOS.editor}</span>
+                    <span class="role-btn__text">
+                      <span class="role-btn__title">EDITOR / CÁMARA</span>
+                      <span class="role-btn__meta">Grabación, montaje y reto práctico</span>
+                    </span>
+                  </span>
+                </button>
+
+                <button type="button" class="role-btn" data-role="interviewer" aria-pressed="false">
+                  <span class="role-btn__media">
+                    <img src="${escapeHtml(interviewerImg.src)}" data-fallback="${escapeHtml(interviewerImg.fallback || '')}" alt="" />
+                  </span>
+                  <span class="role-btn__body">
+                    <span class="role-btn__icon">${ROLE_LOGOS.interviewer}</span>
+                    <span class="role-btn__text">
+                      <span class="role-btn__title">ENTREVISTADOR</span>
+                      <span class="role-btn__meta">Ortografía, guion y cobertura en cámara</span>
+                    </span>
+                  </span>
+                </button>
+              </div>
+              <input id="role" name="role" type="hidden" value="" />
+              <p id="role-error" class="field-error" hidden></p>
+            </fieldset>
+
+            <div class="field">
+              <label for="fullName">Nombres y apellidos <span class="req" aria-hidden="true">*</span></label>
+              <input id="fullName" name="fullName" type="text" autocomplete="name" maxlength="80"
+                placeholder="Ej. María Fernanda López Quispe" required aria-describedby="fullName-error" />
+              <p id="fullName-error" class="field-error" hidden></p>
+            </div>
+
             <div class="field-pair">
               <div class="field">
-                <label for="fullName">Nombres y apellidos <span class="req" aria-hidden="true">*</span></label>
-                <input id="fullName" name="fullName" type="text" autocomplete="name" maxlength="80"
-                  placeholder="Ej. María Fernanda López Quispe" required aria-describedby="fullName-error" />
-                <p id="fullName-error" class="field-error" hidden></p>
+                <label for="grade">Grado <span class="req" aria-hidden="true">*</span></label>
+                <select id="grade" name="grade" class="input" required aria-describedby="grade-error">
+                  <option value="">Selecciona grado</option>
+                  ${gradeOptions}
+                </select>
+                <p id="grade-error" class="field-error" hidden></p>
               </div>
 
               <div class="field">
-                <label for="gradeSection">Grado y sección <span class="req" aria-hidden="true">*</span></label>
-                <input id="gradeSection" name="gradeSection" type="text" autocomplete="off" maxlength="20"
-                  placeholder="Ej. 5to B" required aria-describedby="gradeSection-error" />
-                <p id="gradeSection-error" class="field-error" hidden></p>
+                <label for="section">Sección <span class="req" aria-hidden="true">*</span></label>
+                <select id="section" name="section" class="input" required aria-describedby="section-error">
+                  <option value="">Selecciona sección</option>
+                  ${sectionOptions}
+                </select>
+                <p id="section-error" class="field-error" hidden></p>
               </div>
             </div>
 
-            <fieldset class="field">
+            <fieldset id="editor-programs-block" class="field" hidden>
               <legend>¿Qué programas o aplicaciones de edición sabes utilizar?</legend>
               <div class="rack">${rackMarkup}</div>
               <div id="other-field" class="field field--nested" hidden>
@@ -224,6 +307,11 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
                   placeholder="Ej. VN, InShot, iMovie…" aria-describedby="otherProgram-error" />
                 <p id="otherProgram-error" class="field-error" hidden></p>
               </div>
+            </fieldset>
+
+            <fieldset id="interviewer-interests-block" class="field" hidden>
+              <legend>Áreas de interés en cobertura</legend>
+              <div class="rack">${interestsMarkup}</div>
             </fieldset>
 
             <div class="action-row">
@@ -240,25 +328,42 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
     bindImageFallbacks(root);
 
     const form = qs<HTMLFormElement>(root, '#register-form');
+    const roleInput = qs<HTMLInputElement>(form, '#role');
+    const roleButtons = Array.from(form.querySelectorAll<HTMLButtonElement>('.role-btn'));
+    const editorBlock = qs<HTMLElement>(form, '#editor-programs-block');
+    const interviewerBlock = qs<HTMLElement>(form, '#interviewer-interests-block');
+    const otherField = qs<HTMLElement>(form, '#other-field');
+    const otherInput = qs<HTMLInputElement>(form, '#otherProgram');
     const slate = qs<HTMLElement>(root, '#live-slate');
+    const slateCover = qs<HTMLImageElement>(root, '#slate-cover');
     const passName = qs<HTMLElement>(root, '#pass-name');
     const passGrade = qs<HTMLElement>(root, '#pass-grade');
-    const passTools = qs<HTMLElement>(root, '#pass-tools');
+    const passRole = qs<HTMLElement>(root, '#pass-role');
+    const passExtraLabel = qs<HTMLElement>(root, '#pass-extra-label');
+    const passExtra = qs<HTMLElement>(root, '#pass-extra');
     const passStatus = qs<HTMLElement>(root, '#pass-status');
-    const startBtn = qs<HTMLButtonElement>(root, '#start-btn');
-    const otherField = qs<HTMLElement>(root, '#other-field');
-    const otherInput = qs<HTMLInputElement>(root, '#otherProgram');
+    const retoLink = qs<HTMLElement>(root, '#editor-reto-link');
+    const startBtn = qs<HTMLButtonElement>(form, '#start-btn');
     const touched = new Set<RegisterField>();
 
+    const getSelectedRole = (): ApplicantRole | null =>
+      roleInput.value === 'editor' || roleInput.value === 'interviewer' ? roleInput.value : null;
+
     const validateField = (field: RegisterField): string | undefined => {
+      if (field === 'role') {
+        return getSelectedRole() ? undefined : 'Selecciona si postulas a Editor/Cámara o Entrevistador.';
+      }
       if (field === 'fullName') {
         const val = normalizeText(qs<HTMLInputElement>(form, '#fullName').value);
         return val.length < 3 ? 'Escribe tus nombres y apellidos completos.' : undefined;
       }
-      if (field === 'gradeSection') {
-        const val = normalizeText(qs<HTMLInputElement>(form, '#gradeSection').value);
-        return !val ? 'Indica tu grado y sección (ej. 5to B).' : undefined;
+      if (field === 'grade') {
+        return qs<HTMLSelectElement>(form, '#grade').value ? undefined : 'Selecciona tu grado (1ro a 4to).';
       }
+      if (field === 'section') {
+        return qs<HTMLSelectElement>(form, '#section').value ? undefined : 'Selecciona tu sección (A a D).';
+      }
+      if (getSelectedRole() !== 'editor') return undefined;
       const otherChecked = !!form.querySelector<HTMLInputElement>('input[name="programs"][value="Otro"]:checked');
       if (!otherChecked) return undefined;
       const val = normalizeText(otherInput.value);
@@ -266,13 +371,19 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
     };
 
     const syncLivePass = (): void => {
+      const role = getSelectedRole();
       const data = new FormData(form);
       const fullName = normalizeText(String(data.get('fullName') ?? ''));
-      const gradeSection = normalizeText(String(data.get('gradeSection') ?? ''));
-      const programs = data.getAll('programs').map(String).filter(isEditingProgram);
-      const otherProgram = programs.includes('Otro')
-        ? normalizeText(String(data.get('otherProgram') ?? ''))
-        : '';
+      const grade = String(data.get('grade') ?? '');
+      const section = String(data.get('section') ?? '');
+      const gradeSection = grade && section ? `${grade} ${section}` : grade || section;
+      const programs = role === 'editor' ? data.getAll('programs').map(String).filter(isEditingProgram) : [];
+      const otherProgram =
+        role === 'editor' && programs.includes('Otro')
+          ? normalizeText(String(data.get('otherProgram') ?? ''))
+          : '';
+      const interests =
+        role === 'interviewer' ? data.getAll('interests').map(String).filter(isInterviewInterest) : [];
 
       passName.textContent = fullName || 'SIN IDENTIFICAR';
       passName.classList.toggle('slate__value--empty', !fullName);
@@ -280,21 +391,76 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
       passGrade.textContent = gradeSection || '—';
       passGrade.classList.toggle('slate__value--empty', !gradeSection);
 
-      const toolsText = programs.length
-        ? formatPrograms({ fullName, gradeSection, programs, otherProgram })
-        : '';
-      passTools.textContent = toolsText || 'NINGUNO MARCADO';
-      passTools.classList.toggle('slate__value--empty', !toolsText);
+      passRole.textContent = role ? ROLE_LABELS[role].toUpperCase() : 'POR ELEGIR';
+      passRole.classList.toggle('slate__value--empty', !role);
+
+      if (!role) {
+        passExtraLabel.textContent = 'PERFIL TÉCNICO';
+        passExtra.textContent = 'SELECCIONA UN CARGO';
+        passExtra.classList.add('slate__value--empty');
+      } else if (role === 'editor') {
+        passExtraLabel.textContent = 'EQUIPO DE EDICIÓN';
+        const text = programs.length
+          ? formatProfileDetails({ role, fullName, gradeSection, programs, otherProgram })
+          : '';
+        passExtra.textContent = text || 'NINGUNO MARCADO';
+        passExtra.classList.toggle('slate__value--empty', !text);
+      } else {
+        passExtraLabel.textContent = 'ÁREAS DE INTERÉS';
+        const text = interests.join(', ');
+        passExtra.textContent = text || 'COBERTURA GENERAL';
+        passExtra.classList.toggle('slate__value--empty', !text);
+      }
+
+      // Oculta el acceso al reto de video cuando el usuario elige Entrevistador.
+      retoLink.hidden = role === 'interviewer';
 
       const isReady =
+        role !== null &&
         fullName.length >= 3 &&
-        gradeSection.length > 0 &&
-        (!programs.includes('Otro') || otherProgram.length > 0);
+        grade.length > 0 &&
+        section.length > 0 &&
+        (role !== 'editor' || !programs.includes('Otro') || otherProgram.length > 0);
 
       slate.classList.toggle('is-ready', isReady);
       startBtn.classList.toggle('is-ready', isReady);
-      passStatus.textContent = isReady ? 'LISTO PARA GRABAR' : 'COMPLETAR FICHA';
+      passStatus.textContent = isReady ? 'LISTO PARA INICIAR' : 'COMPLETAR FICHA';
     };
+
+    const selectRole = (role: ApplicantRole): void => {
+      roleInput.value = role;
+      roleButtons.forEach((btn) => {
+        const activeBtn = btn.dataset.role === role;
+        btn.setAttribute('aria-pressed', activeBtn ? 'true' : 'false');
+        btn.classList.toggle('is-selected', activeBtn);
+      });
+
+      editorBlock.hidden = role !== 'editor';
+      interviewerBlock.hidden = role !== 'interviewer';
+      if (role === 'editor') {
+        editorBlock.classList.add('field-reveal');
+      } else {
+        interviewerBlock.classList.add('field-reveal');
+        setFieldError('otherProgram');
+      }
+
+      const roleImg = MEDIA.roles[role];
+      slateCover.dataset.fallbackApplied = '0';
+      slateCover.dataset.fallback = roleImg.fallback || '';
+      slateCover.src = roleImg.src;
+      slateCover.alt = roleImg.alt;
+
+      touched.add('role');
+      setFieldError('role');
+      syncLivePass();
+    };
+
+    roleButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const r = btn.dataset.role;
+        if (r === 'editor' || r === 'interviewer') selectRole(r);
+      });
+    });
 
     form.addEventListener('change', (event) => {
       const target = event.target;
@@ -309,6 +475,10 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
           setFieldError('otherProgram');
         }
       }
+      if (target instanceof HTMLSelectElement && (target.id === 'grade' || target.id === 'section')) {
+        touched.add(target.id);
+        setFieldError(target.id, validateField(target.id));
+      }
       syncLivePass();
     });
 
@@ -316,7 +486,10 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
       'blur',
       (event) => {
         const target = event.target;
-        if (target instanceof HTMLInputElement && (REGISTER_FIELDS as readonly string[]).includes(target.id)) {
+        if (
+          (target instanceof HTMLInputElement || target instanceof HTMLSelectElement) &&
+          (REGISTER_FIELDS as readonly string[]).includes(target.id)
+        ) {
           const field = target.id as RegisterField;
           touched.add(field);
           setFieldError(field, validateField(field));
@@ -338,13 +511,19 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
 
     form.addEventListener('submit', (event) => {
       event.preventDefault();
+      const role = getSelectedRole();
       const data = new FormData(form);
       const fullName = normalizeText(String(data.get('fullName') ?? ''));
-      const gradeSection = normalizeText(String(data.get('gradeSection') ?? ''));
-      const programs = data.getAll('programs').map(String).filter(isEditingProgram);
-      const otherProgram = programs.includes('Otro')
-        ? normalizeText(String(data.get('otherProgram') ?? ''))
-        : '';
+      const grade = String(data.get('grade') ?? '');
+      const section = String(data.get('section') ?? '');
+      const gradeSection = `${grade} ${section}`.trim();
+      const programs = role === 'editor' ? data.getAll('programs').map(String).filter(isEditingProgram) : [];
+      const otherProgram =
+        role === 'editor' && programs.includes('Otro')
+          ? normalizeText(String(data.get('otherProgram') ?? ''))
+          : '';
+      const interests =
+        role === 'interviewer' ? data.getAll('interests').map(String).filter(isInterviewInterest) : [];
 
       const errors: Partial<Record<RegisterField, string>> = {};
       REGISTER_FIELDS.forEach((field) => {
@@ -355,20 +534,30 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
       });
 
       const firstInvalid = REGISTER_FIELDS.find((field) => errors[field]);
-      if (firstInvalid) {
-        root.querySelector<HTMLInputElement>(`#${firstInvalid}`)?.focus();
+      if (firstInvalid || !role) {
+        if (firstInvalid === 'role') {
+          roleButtons[0]?.focus();
+        } else if (firstInvalid) {
+          root.querySelector<HTMLElement>(`#${firstInvalid}`)?.focus();
+        }
         return;
       }
 
       session = {
-        applicant: { fullName, gradeSection, programs, otherProgram },
+        applicant: {
+          role,
+          fullName,
+          gradeSection,
+          programs,
+          otherProgram,
+          interests,
+        },
         answers: {},
         currentIndex: 0,
         startedAt: new Date().toISOString(),
       };
       saveSession(session);
 
-      // Breve cierre físico de la claqueta antes de abrir la pregunta 1.
       slate.classList.add('is-clapping');
       startBtn.disabled = true;
       window.setTimeout(() => {
@@ -379,12 +568,12 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
   }
 
   function setFieldError(field: RegisterField, message?: string): void {
-    const input = root.querySelector<HTMLInputElement>(`#${field}`);
+    const input = root.querySelector<HTMLElement>(`#${field}`);
     const error = root.querySelector<HTMLElement>(`#${field}-error`);
-    if (!input || !error) return;
+    if (!error) return;
     error.textContent = message ?? '';
     error.hidden = !message;
-    input.setAttribute('aria-invalid', message ? 'true' : 'false');
+    if (input) input.setAttribute('aria-invalid', message ? 'true' : 'false');
   }
 
   /* ----------------------------- Cuestionario ---------------------------- */
@@ -428,10 +617,12 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
   }
 
   function renderQuestion(current: InProgressSession, animateStep: boolean): void {
+    const role = getApplicantRole(current.applicant);
+    const questions = getQuestionsForRole(role);
     const index = current.currentIndex;
-    const question = QUESTIONS[index];
+    const question = questions[index];
     if (!question) return;
-    const total = QUESTIONS.length;
+    const total = questions.length;
     const isLast = index === total - 1;
     const ratio = (index + 1) / total;
 
@@ -440,7 +631,7 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
       root.innerHTML = `
         <section class="columns columns--quiz view-enter" aria-labelledby="q-title">
           <aside class="columns__rail">
-            <p class="eyebrow">TOMA EN CURSO</p>
+            <p class="eyebrow">PRUEBA EN CURSO</p>
             <div class="counter" aria-hidden="true">
               <span id="prog-current" class="counter__num">${pad2(index + 1)}</span>
               <span class="counter__sep">/ ${pad2(total)}</span>
@@ -451,6 +642,10 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
             </div>
 
             <dl class="ledger">
+              <div class="ledger__row">
+                <dt>Cargo</dt>
+                <dd>${escapeHtml(formatRole(current.applicant))}</dd>
+              </div>
               <div class="ledger__row">
                 <dt>Sección</dt>
                 <dd id="prog-topic">${escapeHtml(question.topic)}</dd>
@@ -569,6 +764,7 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
     if (submitting) return;
     submitting = true;
 
+    const role = getApplicantRole(current.applicant);
     const submittedAt = new Date().toISOString();
     const submission: Submission = {
       id: generateId(),
@@ -576,7 +772,7 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
       answers: current.answers,
       startedAt: current.startedAt,
       submittedAt,
-      autoScore: computeAutoScore(current.answers),
+      autoScore: computeAutoScore(current.answers, role),
       manualScore: null,
       reviewedAt: null,
       sync: 'local',
@@ -585,7 +781,7 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
     root.innerHTML = `
       <section class="columns view-enter" role="status" aria-live="polite">
         <aside class="columns__rail">
-          <p class="eyebrow">CORTANDO TOMA</p>
+          <p class="eyebrow">PROCESANDO</p>
           <p class="rail-footnote">No cierres esta ventana mientras registramos tus respuestas.</p>
         </aside>
         <div class="columns__body status-row">
@@ -608,42 +804,70 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
 
   function renderDone(): void {
     const receipt = loadSubmissionReceipt();
+    const role = getApplicantRole(receipt?.applicant);
     const fullName = receipt?.applicant.fullName || 'Postulante registrado';
     const gradeSection = receipt?.applicant.gradeSection || '—';
+    const roleLabel = ROLE_LABELS[role].toUpperCase();
     const dateText = receipt ? formatTodayDate(new Date(receipt.submittedAt)) : formatTodayDate();
 
+    const sealedSlate = `
+      <div class="slate slate--sealed" aria-label="Pase de prensa sellado como enviado">
+        <div class="slate__arm slate__arm--closed" aria-hidden="true"></div>
+        <div class="slate__bar">
+          <span class="slate__code">PASE DE PRENSA · REGISTRO</span>
+          <span class="slate__date">${escapeHtml(dateText)}</span>
+        </div>
+
+        <div class="slate__body">
+          <div class="slate__field">
+            <span class="slate__label">POSTULANTE</span>
+            <span class="slate__value">${escapeHtml(fullName)}</span>
+          </div>
+
+          <div class="slate__grid">
+            <div class="slate__field">
+              <span class="slate__label">GRADO / SECCIÓN</span>
+              <span class="slate__value">${escapeHtml(gradeSection)}</span>
+            </div>
+            <div class="slate__field">
+              <span class="slate__label">CARGO</span>
+              <span class="slate__value">${escapeHtml(roleLabel)}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="slate__seal-wrap">
+          <span class="seal-stamp">ENVIADO</span>
+        </div>
+      </div>`;
+
+    // Flujo exclusivo para ENTREVISTADOR: confirmación sobria sin reto de edición ni video.
+    if (role === 'interviewer') {
+      root.innerHTML = `
+        <section class="columns columns--slate view-enter" aria-labelledby="done-title">
+          <aside class="columns__rail">
+            ${sealedSlate}
+          </aside>
+
+          <div class="columns__body done-body">
+            <div class="section-rule">
+              <span class="meta-code">ENVÍO CONFIRMADO · ENTREVISTADOR</span>
+            </div>
+            <h1 id="done-title" class="headline">¡Prueba enviada con éxito!</h1>
+            <p class="done-copy">
+              Tus respuestas han sido registradas para revisión del equipo de Prensa Estudiantil.
+            </p>
+            <p class="rail-footnote">Ya puedes cerrar esta ventana. Gracias por postular.</p>
+          </div>
+        </section>`;
+      return;
+    }
+
+    // Flujo para EDITOR / CÁMARA: confirmación + video de referencia 9:16 + Reto Día del niño.
     root.innerHTML = `
       <section class="columns columns--reto view-enter" aria-labelledby="done-title">
         <aside class="columns__rail">
-          <div class="slate slate--sealed" aria-label="Pase de prensa sellado como enviado">
-            <div class="slate__arm slate__arm--closed" aria-hidden="true"></div>
-            <div class="slate__bar">
-              <span class="slate__code">PASE DE PRENSA · CORTE</span>
-              <span class="slate__date">${escapeHtml(dateText)}</span>
-            </div>
-
-            <div class="slate__body">
-              <div class="slate__field">
-                <span class="slate__label">POSTULANTE</span>
-                <span class="slate__value">${escapeHtml(fullName)}</span>
-              </div>
-
-              <div class="slate__grid">
-                <div class="slate__field">
-                  <span class="slate__label">GRADO / SECCIÓN</span>
-                  <span class="slate__value">${escapeHtml(gradeSection)}</span>
-                </div>
-                <div class="slate__field">
-                  <span class="slate__label">ROL</span>
-                  <span class="slate__value">EDITOR / CÁMARA</span>
-                </div>
-              </div>
-            </div>
-
-            <div class="slate__seal-wrap">
-              <span class="seal-stamp">ENVIADO</span>
-            </div>
-          </div>
+          ${sealedSlate}
 
           <div class="done-confirm">
             <h1 id="done-title" class="headline headline--xs">¡Prueba enviada con éxito!</h1>

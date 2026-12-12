@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <rect width="800" height="450" fill="#ECE9E1"/>
+  <text x="40" y="44" fill="#66625B" font-family="monospace" font-size="13" letter-spacing="2">CRÓNICA EN CÁMARA · 60 SEGUNDOS</text>
+  <rect x="40" y="84" width="218" height="296" fill="#FAF9F5" stroke="#141414" stroke-width="1.5"/>
+  <rect x="291" y="84" width="218" height="296" fill="#FAF9F5" stroke="#141414" stroke-width="1.5"/>
+  <rect x="542" y="84" width="218" height="296" fill="#FAF9F5" stroke="#141414" stroke-width="1.5"/>
+  <text x="64" y="124" fill="#B91C1C" font-family="monospace" font-size="14" font-weight="700">01 · 00:00–00:10</text>
+  <text x="64" y="168" fill="#141414" font-family="Georgia, serif" font-size="26" font-weight="600">Inicio</text>
+  <line x1="64" y1="192" x2="234" y2="192" stroke="#C8C4BC" stroke-width="1"/>
+  <text x="64" y="226" fill="#66625B" font-family="sans-serif" font-size="14">Presentación breve</text>
+  <text x="64" y="248" fill="#66625B" font-family="sans-serif" font-size="14">y contexto del evento</text>
+  <text x="315" y="124" fill="#B91C1C" font-family="monospace" font-size="14" font-weight="700">02 · 00:10–00:48</text>
+  <text x="315" y="168" fill="#141414" font-family="Georgia, serif" font-size="26" font-weight="600">Desarrollo</text>
+  <line x1="315" y1="192" x2="485" y2="192" stroke="#C8C4BC" stroke-width="1"/>
+  <text x="315" y="226" fill="#66625B" font-family="sans-serif" font-size="14">Ideas clave y voces</text>
+  <text x="315" y="248" fill="#66625B" font-family="sans-serif" font-size="14">de los protagonistas</text>
+  <text x="566" y="124" fill="#B91C1C" font-family="monospace" font-size="14" font-weight="700">03 · 00:48–01:00</text>
+  <text x="566" y="168" fill="#141414" font-family="Georgia, serif" font-size="26" font-weight="600">Cierre</text>
+  <line x1="566" y1="192" x2="736" y2="192" stroke="#C8C4BC" stroke-width="1"/>
+  <text x="566" y="226" fill="#66625B" font-family="sans-serif" font-size="14">Síntesis final y</text>
+  <text x="566" y="248" fill="#66625B" font-family="sans-serif" font-size="14">despedida a cámara</text>
+</svg>

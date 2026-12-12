@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <rect width="800" height="450" fill="#18181A"/>
+  <text x="40" y="44" fill="#C8C4BC" font-family="monospace" font-size="13" letter-spacing="2">PAUTA DE ENTREVISTA · COBERTURA EN PATIO</text>
+  <!-- Interviewer & interviewee nodes -->
+  <circle cx="200" cy="215" r="46" stroke="#F4F2ED" stroke-width="2" fill="#232327"/>
+  <text x="200" y="220" text-anchor="middle" fill="#F4F2ED" font-family="monospace" font-size="13" font-weight="600">PRENSA</text>
+  <circle cx="600" cy="215" r="46" stroke="#B91C1C" stroke-width="2" fill="#232327"/>
+  <text x="600" y="220" text-anchor="middle" fill="#F4F2ED" font-family="monospace" font-size="13" font-weight="600">FUENTE</text>
+  <!-- Dialogue flow arrows -->
+  <path d="M266 190 H534" stroke="#F4F2ED" stroke-width="1.8"/>
+  <path d="M522 182 L534 190 L522 198" stroke="#F4F2ED" stroke-width="1.8"/>
+  <text x="400" y="176" text-anchor="middle" fill="#C8C4BC" font-family="monospace" font-size="12">PREGUNTA ABIERTA</text>
+  <path d="M534 242 H266" stroke="#B91C1C" stroke-width="1.8"/>
+  <path d="M278 234 L266 242 L278 250" stroke="#B91C1C" stroke-width="1.8"/>
+  <text x="400" y="270" text-anchor="middle" fill="#F4F2ED" font-family="monospace" font-size="12">ESCUCHA ACTIVA · REPREGUNTA</text>
+  <!-- Framing line -->
+  <rect x="40" y="70" width="720" height="340" stroke="#3A3834" stroke-width="1" stroke-dasharray="4 6"/>
+</svg>

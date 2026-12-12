@@ -4,8 +4,14 @@
  * sin tarjetas con sombra ni píldoras de estado.
  */
 import { ADMIN_PIN } from '../config';
-import { QUESTIONS } from '../data/questions';
-import type { ChoiceQuestion, OpenQuestion, ReviewStatus, Submission } from '../types/quiz';
+import { ROLE_LABELS, getQuestionsForRole } from '../data/questions';
+import type {
+  ApplicantRole,
+  ChoiceQuestion,
+  OpenQuestion,
+  ReviewStatus,
+  Submission,
+} from '../types/quiz';
 import { buildSummaryText, exportSubmissionsCsv } from '../services/export';
 import {
   MAX_AUTO_SCORE,
@@ -13,8 +19,10 @@ import {
   MAX_TOTAL_SCORE,
   STATUS_LABELS,
   computeAutoScore,
-  formatPrograms,
+  formatProfileDetails,
+  formatRole,
   formatScore,
+  getApplicantRole,
   getFinalScore,
   getOpenAnswer,
   getStatus,
@@ -46,6 +54,7 @@ let sharedFailedAttempts = 0;
 let sharedLockedUntil = 0;
 
 type StatusFilter = 'all' | ReviewStatus;
+type RoleFilter = 'all' | ApplicantRole;
 
 export interface AdminLoginModalOptions {
   onSuccess: () => void;
@@ -209,6 +218,7 @@ export function mountAdminPanel(root: HTMLElement, options: AdminPanelOptions): 
   let lockTimer: number | undefined;
   let query = '';
   let statusFilter: StatusFilter = 'all';
+  let roleFilter: RoleFilter = 'all';
   let selectedId: string | null = null;
   let syncedOnce = false;
   let active = true;
@@ -289,9 +299,10 @@ export function mountAdminPanel(root: HTMLElement, options: AdminPanelOptions): 
   function filteredSubmissions(all: Submission[]): Submission[] {
     const q = query.trim().toLowerCase();
     return all.filter((s) => {
+      if (roleFilter !== 'all' && getApplicantRole(s.applicant) !== roleFilter) return false;
       if (statusFilter !== 'all' && getStatus(s) !== statusFilter) return false;
       if (!q) return true;
-      return `${s.applicant.fullName} ${s.applicant.gradeSection} ${formatPrograms(s.applicant)}`
+      return `${s.applicant.fullName} ${s.applicant.gradeSection} ${formatRole(s.applicant)} ${formatProfileDetails(s.applicant)}`
         .toLowerCase()
         .includes(q);
     });
@@ -341,7 +352,13 @@ export function mountAdminPanel(root: HTMLElement, options: AdminPanelOptions): 
 
         <div class="toolbar">
           <label class="sr-only" for="search">Buscar postulante</label>
-          <input id="search" type="search" class="input" placeholder="Buscar nombre, grado o programa…" value="${escapeHtml(query)}" />
+          <input id="search" type="search" class="input" placeholder="Buscar nombre, grado, cargo o perfil…" value="${escapeHtml(query)}" />
+          <label class="sr-only" for="role-filter">Filtrar por cargo</label>
+          <select id="role-filter" class="input select">
+            <option value="all" ${roleFilter === 'all' ? 'selected' : ''}>Todos los cargos</option>
+            <option value="editor" ${roleFilter === 'editor' ? 'selected' : ''}>${ROLE_LABELS.editor}</option>
+            <option value="interviewer" ${roleFilter === 'interviewer' ? 'selected' : ''}>${ROLE_LABELS.interviewer}</option>
+          </select>
           <label class="sr-only" for="status-filter">Filtrar por estado</label>
           <select id="status-filter" class="input select">
             <option value="all" ${statusFilter === 'all' ? 'selected' : ''}>Todos los estados</option>
@@ -355,8 +372,9 @@ export function mountAdminPanel(root: HTMLElement, options: AdminPanelOptions): 
             <thead>
               <tr>
                 <th scope="col">Postulante</th>
+                <th scope="col">Cargo</th>
                 <th scope="col">Grado</th>
-                <th scope="col">Programas</th>
+                <th scope="col">Perfil</th>
                 <th scope="col">Fecha / hora</th>
                 <th scope="col" class="num">Auto /${MAX_AUTO_SCORE}</th>
                 <th scope="col" class="num">Abierta /${MAX_MANUAL_SCORE}</th>
@@ -384,6 +402,10 @@ export function mountAdminPanel(root: HTMLElement, options: AdminPanelOptions): 
       query = (event.target as HTMLInputElement).value;
       renderRows(getSubmissions());
     });
+    qs<HTMLSelectElement>(root, '#role-filter').addEventListener('change', (event) => {
+      roleFilter = (event.target as HTMLSelectElement).value as RoleFilter;
+      renderRows(getSubmissions());
+    });
     qs<HTMLSelectElement>(root, '#status-filter').addEventListener('change', (event) => {
       statusFilter = (event.target as HTMLSelectElement).value as StatusFilter;
       renderRows(getSubmissions());
@@ -397,7 +419,7 @@ export function mountAdminPanel(root: HTMLElement, options: AdminPanelOptions): 
 
     if (!list.length) {
       tbody.innerHTML = `
-        <tr class="empty-row"><td colspan="10">
+        <tr class="empty-row"><td colspan="11">
           ${all.length ? 'Ningún postulante coincide con el filtro actual.' : 'Aún no hay pruebas enviadas en este navegador.'}
         </td></tr>`;
       return;
@@ -405,19 +427,24 @@ export function mountAdminPanel(root: HTMLElement, options: AdminPanelOptions): 
 
     tbody.innerHTML = list
       .map((s) => {
+        const role = getApplicantRole(s.applicant);
         const status = getStatus(s);
-        const videoCell = s.videoUrl
-          ? `<a class="link-btn" href="${escapeHtml(s.videoUrl)}" target="_blank" rel="noopener">Ver video ↗</a>`
-          : s.videoFileName
-            ? `<span class="status-label ink-ok" title="${escapeHtml(s.videoFileName)}">Enviado</span>`
-            : '<span class="muted">—</span>';
+        const videoCell =
+          role === 'interviewer'
+            ? '<span class="muted">N/A</span>'
+            : s.videoUrl
+              ? `<a class="link-btn" href="${escapeHtml(s.videoUrl)}" target="_blank" rel="noopener">Ver video ↗</a>`
+              : s.videoFileName
+                ? `<span class="status-label ink-ok" title="${escapeHtml(s.videoFileName)}">Enviado</span>`
+                : '<span class="muted">—</span>';
         return `
           <tr>
             <td data-label="Postulante"><strong class="cell-name">${escapeHtml(s.applicant.fullName)}</strong></td>
+            <td data-label="Cargo" class="nowrap"><span class="status-label ${role === 'interviewer' ? 'ink-accent' : ''}">${escapeHtml(formatRole(s.applicant))}</span></td>
             <td data-label="Grado" class="nowrap">${escapeHtml(s.applicant.gradeSection)}</td>
-            <td data-label="Programas" class="cell-programs">${escapeHtml(formatPrograms(s.applicant))}</td>
+            <td data-label="Perfil" class="cell-programs">${escapeHtml(formatProfileDetails(s.applicant))}</td>
             <td data-label="Fecha / hora" class="nowrap muted-cell">${escapeHtml(formatDateTime(s.submittedAt))}</td>
-            <td data-label="Auto /${MAX_AUTO_SCORE}" class="num mono-num">${formatScore(computeAutoScore(s.answers))}</td>
+            <td data-label="Auto /${MAX_AUTO_SCORE}" class="num mono-num">${formatScore(computeAutoScore(s.answers, role))}</td>
             <td data-label="Abierta /${MAX_MANUAL_SCORE}" class="num mono-num">${s.manualScore === null ? '—' : formatScore(s.manualScore)}</td>
             <td data-label="Final /${MAX_TOTAL_SCORE}" class="num mono-num"><strong>${formatScore(getFinalScore(s))}</strong></td>
             <td data-label="Video" class="nowrap">${videoCell}</td>
@@ -492,10 +519,11 @@ export function mountAdminPanel(root: HTMLElement, options: AdminPanelOptions): 
   }
 
   function scoreSummary(sub: Submission): string {
+    const role = getApplicantRole(sub.applicant);
     const status = getStatus(sub);
     return `
       <div class="kpi"><span class="kpi__label">Automático</span>
-        <span class="kpi__value">${formatScore(computeAutoScore(sub.answers))}<small>/${MAX_AUTO_SCORE}</small></span></div>
+        <span class="kpi__value">${formatScore(computeAutoScore(sub.answers, role))}<small>/${MAX_AUTO_SCORE}</small></span></div>
       <div class="kpi"><span class="kpi__label">Pregunta abierta</span>
         <span class="kpi__value">${sub.manualScore === null ? '—' : formatScore(sub.manualScore)}<small>/${MAX_MANUAL_SCORE}</small></span></div>
       <div class="kpi"><span class="kpi__label">Nota final${status === 'pending' ? ' (provisional)' : ''}</span>
@@ -510,9 +538,12 @@ export function mountAdminPanel(root: HTMLElement, options: AdminPanelOptions): 
   }
 
   function renderDetail(sub: Submission): void {
-    const reviews = QUESTIONS.map((q, i) =>
+    const role = getApplicantRole(sub.applicant);
+    const questions = getQuestionsForRole(role);
+    const reviews = questions.map((q, i) =>
       q.type === 'choice' ? choiceReview(q, i + 1, sub) : openReview(q, i + 1, sub),
     ).join('');
+    const profileLabel = role === 'interviewer' ? 'Áreas de interés' : 'Programas';
 
     root.innerHTML = `
       <section class="admin detail view-enter" aria-labelledby="detail-title">
@@ -525,20 +556,23 @@ export function mountAdminPanel(root: HTMLElement, options: AdminPanelOptions): 
         </div>
 
         <header class="detail__header">
-          <p class="eyebrow">EXPEDIENTE DEL POSTULANTE</p>
+          <p class="eyebrow">EXPEDIENTE · ${escapeHtml(formatRole(sub.applicant).toUpperCase())}</p>
           <h1 id="detail-title" class="headline headline--sm">${escapeHtml(sub.applicant.fullName)}</h1>
           <dl class="meta-grid">
+            <div><dt>Cargo postulado</dt><dd>${escapeHtml(formatRole(sub.applicant))}</dd></div>
             <div><dt>Grado y sección</dt><dd>${escapeHtml(sub.applicant.gradeSection)}</dd></div>
-            <div><dt>Programas</dt><dd>${escapeHtml(formatPrograms(sub.applicant))}</dd></div>
+            <div><dt>${profileLabel}</dt><dd>${escapeHtml(formatProfileDetails(sub.applicant))}</dd></div>
             <div><dt>Enviado</dt><dd>${escapeHtml(formatDateTime(sub.submittedAt))}</dd></div>
             <div><dt>Registro</dt><dd>${syncText(sub)}</dd></div>
-            <div><dt>Video reto práctico</dt><dd>${
-              sub.videoUrl
-                ? `<a class="link-btn" href="${escapeHtml(sub.videoUrl)}" target="_blank" rel="noopener">${escapeHtml(sub.videoFileName || 'Abrir video en Drive')} ↗</a>`
-                : sub.videoFileName
-                  ? `<span class="mono-num">${escapeHtml(sub.videoFileName)}</span>`
-                  : '<span class="muted">Pendiente de entrega</span>'
-            }</dd></div>
+            ${role === 'editor'
+              ? `<div><dt>Video reto práctico</dt><dd>${
+                  sub.videoUrl
+                    ? `<a class="link-btn" href="${escapeHtml(sub.videoUrl)}" target="_blank" rel="noopener">${escapeHtml(sub.videoFileName || 'Abrir video en Drive')} ↗</a>`
+                    : sub.videoFileName
+                      ? `<span class="mono-num">${escapeHtml(sub.videoFileName)}</span>`
+                      : '<span class="muted">Pendiente de entrega</span>'
+                }</dd></div>`
+              : ''}
           </dl>
           <div id="score-summary" class="kpi-strip" aria-live="polite">${scoreSummary(sub)}</div>
         </header>

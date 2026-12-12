@@ -39,11 +39,11 @@ export function createApp(root: HTMLElement): void {
           ${renderHeaderLogos()}
           <div class="masthead__title-group">
             <span class="masthead__name">Prensa Estudiantil</span>
-            <span class="masthead__org">Fe y Alegría 17 · Área Audiovisual</span>
+            <span class="masthead__org">Fe y Alegría 17 · Convocatoria 2026</span>
           </div>
         </div>
         <div class="masthead__right">
-          <span id="studio-tag" class="meta-code">FICHA TÉCNICA · 2026</span>
+          <span id="studio-tag" class="meta-code">CONVOCATORIA · 2026</span>
           <span id="admin-label" class="meta-code meta-code--accent" hidden>PANEL DE ADMINISTRACIÓN</span>
         </div>
       </header>

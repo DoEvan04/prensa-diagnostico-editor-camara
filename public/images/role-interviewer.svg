@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <rect width="800" height="500" fill="#18181A"/>
+  <rect x="36" y="36" width="728" height="428" stroke="#3A3834" stroke-width="1.5"/>
+  <!-- Reporter notepad lines -->
+  <rect x="92" y="108" width="248" height="292" fill="#F4F2ED" stroke="#141414" stroke-width="2"/>
+  <line x1="120" y1="158" x2="312" y2="158" stroke="#C8C4BC" stroke-width="2"/>
+  <line x1="120" y1="196" x2="296" y2="196" stroke="#C8C4BC" stroke-width="2"/>
+  <line x1="120" y1="234" x2="306" y2="234" stroke="#C8C4BC" stroke-width="2"/>
+  <line x1="120" y1="272" x2="262" y2="272" stroke="#C8C4BC" stroke-width="2"/>
+  <rect x="120" y="124" width="88" height="12" fill="#B91C1C"/>
+  <!-- Press microphone -->
+  <rect x="466" y="118" width="88" height="148" rx="44" fill="#2A2927" stroke="#F4F2ED" stroke-width="2.5"/>
+  <line x1="488" y1="158" x2="532" y2="158" stroke="#C8C4BC" stroke-width="2"/>
+  <line x1="488" y1="182" x2="532" y2="182" stroke="#C8C4BC" stroke-width="2"/>
+  <line x1="488" y1="206" x2="532" y2="206" stroke="#C8C4BC" stroke-width="2"/>
+  <!-- Flag cube -->
+  <rect x="478" y="274" width="64" height="52" fill="#B91C1C" stroke="#F4F2ED" stroke-width="2"/>
+  <text x="510" y="305" text-anchor="middle" fill="#F4F2ED" font-family="monospace" font-size="12" font-weight="700">PRENSA</text>
+  <rect x="498" y="326" width="24" height="72" fill="#3A3834" stroke="#F4F2ED" stroke-width="2"/>
+  <!-- Audio signal -->
+  <g stroke="#B91C1C" stroke-width="3" stroke-linecap="square">
+    <line x1="600" y1="210" x2="600" y2="250"/>
+    <line x1="620" y1="185" x2="620" y2="275"/>
+    <line x1="640" y1="160" x2="640" y2="300"/>
+    <line x1="660" y1="195" x2="660" y2="265"/>
+    <line x1="680" y1="175" x2="680" y2="285"/>
+    <line x1="700" y1="215" x2="700" y2="245"/>
+  </g>
+  <text x="92" y="84" fill="#C8C4BC" font-family="monospace" font-size="14" letter-spacing="2">REDACCIÓN · COBERTURA Y ENTREVISTA</text>
+</svg>
