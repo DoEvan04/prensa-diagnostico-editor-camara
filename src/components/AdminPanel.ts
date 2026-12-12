@@ -543,7 +543,6 @@ export function mountAdminPanel(root: HTMLElement, options: AdminPanelOptions): 
     const reviews = questions.map((q, i) =>
       q.type === 'choice' ? choiceReview(q, i + 1, sub) : openReview(q, i + 1, sub),
     ).join('');
-    const profileLabel = role === 'interviewer' ? 'Áreas de interés' : 'Programas';
 
     root.innerHTML = `
       <section class="admin detail view-enter" aria-labelledby="detail-title">
@@ -561,7 +560,7 @@ export function mountAdminPanel(root: HTMLElement, options: AdminPanelOptions): 
           <dl class="meta-grid">
             <div><dt>Cargo postulado</dt><dd>${escapeHtml(formatRole(sub.applicant))}</dd></div>
             <div><dt>Grado y sección</dt><dd>${escapeHtml(sub.applicant.gradeSection)}</dd></div>
-            <div><dt>${profileLabel}</dt><dd>${escapeHtml(formatProfileDetails(sub.applicant))}</dd></div>
+            ${role === 'editor' ? `<div><dt>Programas</dt><dd>${escapeHtml(formatProfileDetails(sub.applicant))}</dd></div>` : ''}
             <div><dt>Enviado</dt><dd>${escapeHtml(formatDateTime(sub.submittedAt))}</dd></div>
             <div><dt>Registro</dt><dd>${syncText(sub)}</dd></div>
             ${role === 'editor'

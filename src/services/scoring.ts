@@ -77,8 +77,7 @@ export function formatPrograms(applicant: ApplicantInfo): string {
 
 export function formatProfileDetails(applicant: ApplicantInfo): string {
   if (getApplicantRole(applicant) === 'interviewer') {
-    const interests = applicant.interests ?? [];
-    return interests.length ? interests.join(', ') : 'Sin área específica';
+    return '—';
   }
   return formatPrograms(applicant);
 }

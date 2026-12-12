@@ -10,7 +10,6 @@ import { MEDIA, type MediaImage } from '../assets/media';
 import {
   EDITING_PROGRAMS,
   GRADES,
-  INTERVIEW_INTERESTS,
   ROLE_LABELS,
   SECTIONS,
   getQuestionsForRole,
@@ -20,7 +19,6 @@ import type {
   ChoiceQuestion,
   EditingProgram,
   InProgressSession,
-  InterviewInterest,
   OpenQuestion,
   Submission,
 } from '../types/quiz';
@@ -74,10 +72,6 @@ const ROLE_LOGOS: Record<ApplicantRole, string> = {
 
 function isEditingProgram(value: string): value is EditingProgram {
   return (EDITING_PROGRAMS as readonly string[]).includes(value);
-}
-
-function isInterviewInterest(value: string): value is InterviewInterest {
-  return (INTERVIEW_INTERESTS as readonly string[]).includes(value);
 }
 
 function isValidSession(value: InProgressSession | null): value is InProgressSession {
@@ -154,19 +148,6 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
         </label>`,
     ).join('');
 
-    const interestsMarkup = INTERVIEW_INTERESTS.map(
-      (interest) => `
-        <label class="rack-item">
-          <input type="checkbox" name="interests" value="${escapeHtml(interest)}" />
-          <span class="rack-item__face">
-            <span class="rack-item__name">${escapeHtml(interest)}</span>
-            <span class="rack-item__check" aria-hidden="true">
-              <svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"><path d="M2 6.5 4.8 9.2 10 3"/></svg>
-            </span>
-          </span>
-        </label>`,
-    ).join('');
-
     const gradeOptions = GRADES.map(
       (g) => `<option value="${g}">${g} de Secundaria</option>`,
     ).join('');
@@ -213,9 +194,9 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
                 </div>
               </div>
 
-              <div class="slate__field">
-                <span id="pass-extra-label" class="slate__label">PERFIL TÉCNICO</span>
-                <span id="pass-extra" class="slate__value slate__value--mono slate__value--empty">SELECCIONA UN CARGO</span>
+              <div id="pass-extra-field" class="slate__field" hidden>
+                <span id="pass-extra-label" class="slate__label">EQUIPO DE EDICIÓN</span>
+                <span id="pass-extra" class="slate__value slate__value--mono slate__value--empty">NINGUNO MARCADO</span>
               </div>
             </div>
 
@@ -309,11 +290,6 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
               </div>
             </fieldset>
 
-            <fieldset id="interviewer-interests-block" class="field" hidden>
-              <legend>Áreas de interés en cobertura</legend>
-              <div class="rack">${interestsMarkup}</div>
-            </fieldset>
-
             <div class="action-row">
               <button id="start-btn" class="btn btn--action" type="submit">
                 <span>¡ACCIÓN! Iniciar prueba</span>
@@ -331,7 +307,6 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
     const roleInput = qs<HTMLInputElement>(form, '#role');
     const roleButtons = Array.from(form.querySelectorAll<HTMLButtonElement>('.role-btn'));
     const editorBlock = qs<HTMLElement>(form, '#editor-programs-block');
-    const interviewerBlock = qs<HTMLElement>(form, '#interviewer-interests-block');
     const otherField = qs<HTMLElement>(form, '#other-field');
     const otherInput = qs<HTMLInputElement>(form, '#otherProgram');
     const slate = qs<HTMLElement>(root, '#live-slate');
@@ -339,7 +314,7 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
     const passName = qs<HTMLElement>(root, '#pass-name');
     const passGrade = qs<HTMLElement>(root, '#pass-grade');
     const passRole = qs<HTMLElement>(root, '#pass-role');
-    const passExtraLabel = qs<HTMLElement>(root, '#pass-extra-label');
+    const passExtraField = qs<HTMLElement>(root, '#pass-extra-field');
     const passExtra = qs<HTMLElement>(root, '#pass-extra');
     const passStatus = qs<HTMLElement>(root, '#pass-status');
     const retoLink = qs<HTMLElement>(root, '#editor-reto-link');
@@ -382,8 +357,6 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
         role === 'editor' && programs.includes('Otro')
           ? normalizeText(String(data.get('otherProgram') ?? ''))
           : '';
-      const interests =
-        role === 'interviewer' ? data.getAll('interests').map(String).filter(isInterviewInterest) : [];
 
       passName.textContent = fullName || 'SIN IDENTIFICAR';
       passName.classList.toggle('slate__value--empty', !fullName);
@@ -394,21 +367,12 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
       passRole.textContent = role ? ROLE_LABELS[role].toUpperCase() : 'POR ELEGIR';
       passRole.classList.toggle('slate__value--empty', !role);
 
-      if (!role) {
-        passExtraLabel.textContent = 'PERFIL TÉCNICO';
-        passExtra.textContent = 'SELECCIONA UN CARGO';
-        passExtra.classList.add('slate__value--empty');
-      } else if (role === 'editor') {
-        passExtraLabel.textContent = 'EQUIPO DE EDICIÓN';
+      passExtraField.hidden = role !== 'editor';
+      if (role === 'editor') {
         const text = programs.length
           ? formatProfileDetails({ role, fullName, gradeSection, programs, otherProgram })
           : '';
         passExtra.textContent = text || 'NINGUNO MARCADO';
-        passExtra.classList.toggle('slate__value--empty', !text);
-      } else {
-        passExtraLabel.textContent = 'ÁREAS DE INTERÉS';
-        const text = interests.join(', ');
-        passExtra.textContent = text || 'COBERTURA GENERAL';
         passExtra.classList.toggle('slate__value--empty', !text);
       }
 
@@ -436,11 +400,9 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
       });
 
       editorBlock.hidden = role !== 'editor';
-      interviewerBlock.hidden = role !== 'interviewer';
       if (role === 'editor') {
         editorBlock.classList.add('field-reveal');
       } else {
-        interviewerBlock.classList.add('field-reveal');
         setFieldError('otherProgram');
       }
 
@@ -522,8 +484,6 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
         role === 'editor' && programs.includes('Otro')
           ? normalizeText(String(data.get('otherProgram') ?? ''))
           : '';
-      const interests =
-        role === 'interviewer' ? data.getAll('interests').map(String).filter(isInterviewInterest) : [];
 
       const errors: Partial<Record<RegisterField, string>> = {};
       REGISTER_FIELDS.forEach((field) => {
@@ -550,7 +510,6 @@ export function mountApplicantFlow(root: HTMLElement): () => void {
           gradeSection,
           programs,
           otherProgram,
-          interests,
         },
         answers: {},
         currentIndex: 0,
